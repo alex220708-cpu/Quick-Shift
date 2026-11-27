@@ -563,3 +563,7 @@ body:not([data-page="landing"]) #app > *:nth-child(n+4) { animation-delay: 110ms
 .avail.on .tgl:active i { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) { .avail, .tgl, .tgl i, .avail > div:first-child { transition: none !important; } }
 @media (max-width: 760px) { body.has-tabs nav.tabs { box-shadow: none; border: 1.5px solid var(--line); } }
+
+/* текст для пошукових систем: не показуємо, поки сайт завантажується */
+.seo-fallback { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+button.diia img { height: 24px; width: 24px; border-radius: 6px; }
