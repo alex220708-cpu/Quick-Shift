@@ -145,7 +145,10 @@ async function route() {
   const my = ++seq;
   document.body.dataset.page = '';
   if (!(location.hash || '').startsWith('#/notify')) prevHash = location.hash || '#/';
-  const [path, qs] = (location.hash.replace(/^#\/?/, '') || '').split('?');
+  const rawHash = location.hash || '';
+  const isAnchor = rawHash.length > 1 && !rawHash.startsWith('#/');   // #how, #venue: якорі лендингу, не маршрути
+  if (isAnchor && !pendingScroll) pendingScroll = rawHash.slice(1);
+  const [path, qs] = (isAnchor ? '' : rawHash.replace(/^#\/?/, '')).split('?');
   const params = new URLSearchParams(qs || '');
   setSeo(path);
   try {
