@@ -537,3 +537,10 @@ body:not([data-page="landing"]) #app > *:nth-child(n+4) { animation-delay: 110ms
 }
 .l-strip { display: contents; }
 @media (max-width: 980px) { .l-strip { display: none; } }
+@media (max-width: 760px) {
+  body.has-tabs nav.tabs { align-items: stretch; white-space: normal; flex-wrap: nowrap; }
+  body.has-tabs nav.tabs a:not(.btn) { padding: 6px 2px; font-size: 11px; font-weight: 700; line-height: 1.1; color: var(--ink2); gap: 4px; }
+  body.has-tabs nav.tabs a.on:not(.btn) { color: #fff; }
+  body.has-tabs nav.tabs a svg { flex: none; }
+}
+@media (max-width: 380px) { body.has-tabs nav.tabs a:not(.btn) { font-size: 10px; } }
