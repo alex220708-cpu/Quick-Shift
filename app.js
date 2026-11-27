@@ -4,6 +4,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
 const $nav = document.getElementById('nav');
+const $tabs = document.getElementById('tabs');
 const $toast = document.getElementById('toast');
 
 const SHIFT_ROLES = ['Бариста', 'Офіціант', 'Бармен', 'Кухар', 'Помічник кухаря', 'Адміністратор', 'Хостес', 'Посудомийник'];
@@ -112,9 +113,17 @@ function renderNav() {
       : [['#/shifts', 'Відкриті зміни', ['#/shifts']], ['#/my', 'Мої відгуки', ['#/my']], ['#/profile', 'Профіль', ['#/profile', '#/views']]];
     const bell = `Сповіщення${unread ? `<span class="badge">${unread > 9 ? '9+' : unread}</span>` : ''}`;
     const first = String(profile.full_name || '').split(' ')[0] || (admin ? 'Адмін' : venue ? 'Заклад' : 'Профіль');
-    html = links.map(([h, t, set]) => a(h, t, admin ? curFull === h || (h.includes('refunds') && curFull === '#/admin') : set.includes(cur))).join('') + a('#/notify', bell, cur === '#/notify') +
+    const isOn = (h, set) => admin ? curFull === h || (h.includes('refunds') && curFull === '#/admin') : set.includes(cur);
+    const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
+    const tab = (h, t, on, badge = '') => `<a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[h]}"/></svg><span>${t}</span>${badge}</a>`;
+    const nb = unread ? `<b class="badge">${unread > 9 ? '9+' : unread}</b>` : '';
+    if ($tabs) $tabs.innerHTML = links.map(([h, t, set]) => tab(h, t.replace('Відкриті зміни', 'Зміни').replace('Мої відгуки', 'Відгуки').replace('Мої оплати', 'Оплати').replace('Повернення', 'Повернення'), isOn(h, set))).join('') + tab('#/notify', 'Події', cur === '#/notify', nb);
+    document.body.classList.add('has-tabs');
+    html = links.map(([h, t, set]) => a(h, t, isOn(h, set), 'nav-main')).join('') + a('#/notify', bell, cur === '#/notify', 'nav-main') +
       `<a class="user-chip" href="${admin ? '#/admin' : venue ? '#/venue' : '#/profile'}" aria-label="${esc(first)}"><i>${esc(initial(first))}</i><span>${esc(first)}</span></a><button class="out" data-action="logout">Вийти</button>`;
   } else {
+    if ($tabs) $tabs.innerHTML = '';
+    document.body.classList.remove('has-tabs');
     html = a('#/how', 'Як це працює', cur === '#/how', 'nav-hide') +
       `<a href="#/" class="nav-hide" data-action="go" data-to="venue">Закладам</a><a href="#/" class="nav-hide" data-action="go" data-to="worker">Виконавцям</a>` +
       a('#/login', 'Увійти', cur === '#/login') + `<a class="btn sm brand join" href="#/signup">Реєстрація</a>`;
@@ -403,10 +412,12 @@ function viewLanding() {
     <div class="l-cta l-in d3">
       ${inn ? dash : '<a class="btn lg" href="#/signup?role=venue">Я заклад</a><a class="btn lg white" href="#/signup?role=worker">Шукаю зміну</a>'}
     </div>
+    <div class="l-strip">
     <div class="l-float w f1" aria-hidden="true"><b>Бариста</b><small>Центр · 18:00</small><strong>900 ₴</strong></div>
     <div class="l-float o f2" aria-hidden="true"><b>Кухар</b><small>Личаків · 12:00</small><strong>1 100 ₴</strong></div>
     <div class="l-float k f3" aria-hidden="true"><b>Офіціант</b><small>Сихів · 19:00</small><strong>800 ₴</strong></div>
     <div class="l-float w f4" aria-hidden="true"><b>Адміністратор</b><small>Замарстинів · 20:00</small><strong>1 000 ₴</strong></div>
+    </div>
   </section>
 
   <section id="how" class="l-wrap" style="padding-top:96px">
