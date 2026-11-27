@@ -551,3 +551,14 @@ body:not([data-page="landing"]) #app > *:nth-child(n+4) { animation-delay: 110ms
 @media (max-width: 760px) {
   body.has-tabs[data-page="landing"] .foot { display: flex; padding-bottom: calc(var(--tabh) + 24px + env(safe-area-inset-bottom)); }
 }
+
+/* плавний перемикач «Я шукаю підробіток» */
+.avail { transition: background-color 450ms ease, border-color 450ms ease, box-shadow 450ms ease; }
+.avail.on { box-shadow: 0 0 0 4px rgba(63, 163, 77, .10); }
+.tgl { transition: background-color 450ms ease, filter 150ms ease; }
+.tgl i { transition: transform 420ms cubic-bezier(.34, 1.4, .5, 1), width 160ms var(--ease); }
+.tgl.busy { opacity: 1; }
+.avail > div:first-child { transition: opacity 160ms ease, transform 160ms ease; }
+.avail > div:first-child.swap { opacity: 0; transform: translateX(-6px); }
+.avail.on .tgl:active i { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .avail, .tgl, .tgl i, .avail > div:first-child { transition: none !important; } }

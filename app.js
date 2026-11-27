@@ -1002,12 +1002,20 @@ let payTarget = '#/venue';
 const actions = {
   avail: async (d, el) => {
     const turnOn = d.on !== 'true';
-    const { error } = await sb.from('worker_details').update({ show_profile: turnOn }).eq('worker_id', session.user.id);
-    if (error) throw error;
     const card = el.closest('.avail');
-    const tmp = document.createElement('div');
-    tmp.innerHTML = availCard(turnOn);
-    card.replaceWith(tmp.firstElementChild);
+    const paint = (on) => {
+      card.classList.toggle('on', on); card.classList.toggle('off', !on);
+      el.setAttribute('aria-checked', String(on)); el.dataset.on = String(on);
+      const box = card.firstElementChild; box.classList.add('swap');
+      setTimeout(() => {
+        box.querySelector('strong').textContent = on ? 'Я шукаю підробіток' : 'Анкета прихована';
+        box.querySelector('span').textContent = on ? 'Заклади бачать вашу анкету (без контактів) і можуть запропонувати зміну.' : 'Заклади не бачать вашу анкету в списку. Ви можете відгукуватись на зміни.';
+        box.classList.remove('swap');
+      }, 160);
+    };
+    paint(turnOn); // миттєво і плавно, не чекаємо відповіді сервера
+    const { error } = await sb.from('worker_details').update({ show_profile: turnOn }).eq('worker_id', session.user.id);
+    if (error) { paint(!turnOn); throw error; }
     toast(turnOn ? 'Анкету видно закладам' : 'Анкету приховано');
   },
   diia: () => toast('Вхід та документи через Дію з’являться найближчим часом.'),
