@@ -1,0 +1,1164 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+const $app = document.getElementById('app');
+const $nav = document.getElementById('nav');
+const $toast = document.getElementById('toast');
+
+const SHIFT_ROLES = ['Бариста', 'Офіціант', 'Бармен', 'Кухар', 'Помічник кухаря', 'Адміністратор', 'Хостес', 'Посудомийник'];
+const VENUE_TYPES = ['Ресторан', 'Кав’ярня або кафе', 'Бар або паб', 'Фастфуд, пекарня', 'Готель або банкетний зал', 'Кейтеринг чи івент', 'Інше'];
+const DISTRICTS = ['Галицький', 'Франківський', 'Личаківський', 'Шевченківський', 'Сихівський', 'Залізничний'];
+const APP_STATUS = { pending: 'Очікує відповіді', rejected: 'Заклад обрав іншого', withdrawn: 'Скасовано', accepted: 'Прийнято', completed: 'Зміну завершено', no_show: 'Не вийшов' };
+const SHIFT_STATUS = { open: 'Відкрита', filled: 'Закрита', in_progress: 'Триває', completed: 'Завершена', cancelled: 'Скасована' };
+const UNLOCK_PRICE = 80;
+
+let session = null;
+let profile = null;
+let seq = 0;
+let prevHash = null;
+let tgWaiting = false;
+let tgPoll;
+let unread = 0;
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (n) => new Intl.NumberFormat('uk-UA').format(n);
+const dtf = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const tf = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' });
+const when = (a, b) => `${dtf.format(new Date(a))} – ${tf.format(new Date(b))}`;
+const hoursOf = (s) => (new Date(s.ends_at) - new Date(s.starts_at)) / 36e5;
+const pay = (s) => `${num(s.hourly_rate)} грн/год · ≈ ${num(Math.round(s.hourly_rate * hoursOf(s)))} грн за зміну`;
+const isPast = (iso) => new Date(iso) < new Date();
+const ymd = (d) => d.toLocaleDateString('sv-SE');
+const options = (list, sel) => list.map((x) => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+const pill = (text, kind = '') => `<span class="pill ${kind}">${esc(text)}</span>`;
+const money = (n) => `${num(Math.round(Number(n) * 100) / 100)} грн`;
+const DOC_KINDS = { sanitary: 'Санітарна книжка', id: 'Паспорт або ID-картка', other: 'Інший документ' };
+const DOC_STATUS = { pending: ['На перевірці', 'warn'], verified: ['Перевірено', 'ok'], rejected: ['Відхилено', 'bad'] };
+const PAY_METHODS = { card: 'картку', apple: 'Apple Pay', google: 'Google Pay', mono: 'monopay' };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let payTimer;
+function openPaySheet(html) {
+  let el = document.getElementById('pay-sheet');
+  if (!el) { el = document.createElement('div'); el.id = 'pay-sheet'; el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on')); }
+  el.innerHTML = `<div class="sheet-card">${html}</div>`;
+}
+function closePaySheet() { const el = document.getElementById('pay-sheet'); if (!el) return; el.classList.remove('on'); setTimeout(() => el.remove(), 250); }
+const luhn = (d) => { let sum = 0, alt = false; for (let i = d.length - 1; i >= 0; i--) { let n = +d[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt; } return sum % 10 === 0; };
+// З номера картки ми зберігаємо лише останні 4 цифри. Повний номер, термін дії та CVV нікуди не надсилаються.
+const last4 = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 13 && d.length <= 19 && luhn(d) ? d.slice(-4) : null; };
+const diiaBtn = (label) => `<button type="button" class="diia" data-action="diia">${label} <img src="assets/diia.png" alt="Дія"></button>`;
+const sumHtml = (id, x) => `<div class="ai-sum" data-sum="${esc(id)}"><b>${x.ai ? '✦ AI-підсумок відгуків' : 'Відгуки'} · ${x.review_count}</b><span>${esc(x.summary)}</span></div>`;
+
+function human(err) {
+  const m = String(err?.message || err || '');
+  const map = [
+    ['all slots are filled', 'Усі місця на цю зміну вже зайняті.'],
+    ['duplicate key', 'Ви вже відгукувались на цю зміну.'],
+    ['row-level security', 'Ця дія вам недоступна.'],
+    ['Invalid login credentials', 'Невірна пошта або пароль.'],
+    ['User already registered', 'Ця пошта вже зареєстрована. Спробуйте увійти.'],
+    ['Email not confirmed', 'Підтвердіть пошту за посиланням у листі.'],
+    ['Password should be at least', 'Пароль занадто короткий.'],
+    ['workers can only withdraw', 'Виконавець може лише скасувати свій відгук.'],
+    ['invalid status change', 'Так змінити статус не можна.'],
+    ['only venues can open contacts', 'Відкривати контакти можуть лише заклади.'],
+    ['create a venue first', 'Спершу додайте свій заклад.'],
+    ['worker not found', 'Виконавця не знайдено.'],
+    ['Bucket not found', 'Сховище документів недоступне.'],
+    ['mime type', 'Дозволені файли: PDF, JPG або PNG.'],
+    ['refund window expired', 'Заявку на повернення можна подати протягом 72 годин після оплати.'],
+    ['refund already requested', 'Заявку на цей платіж уже подано.'],
+    ['unlock not found', 'Платіж не знайдено.'],
+    ['invalid card', 'Перевірте дані картки.'],
+    ['Failed to fetch', 'Немає зв’язку з сервером. Перевірте інтернет і спробуйте ще раз.'],
+    ['NetworkError', 'Немає зв’язку з сервером. Перевірте інтернет і спробуйте ще раз.'],
+    ['rate limit', 'Забагато спроб. Зачекайте хвилину й повторіть.'],
+  ];
+  const hit = map.find(([k]) => m.includes(k));
+  if (hit) return hit[1];
+  return /[А-Яа-яІіЇїЄє]/.test(m) ? m : 'Щось пішло не так. Спробуйте ще раз.';
+}
+
+let toastTimer;
+function toast(msg, bad = false) {
+  $toast.textContent = msg;
+  $toast.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($toast.className = 'toast'), 4200);
+}
+
+const show = (html) => { $app.innerHTML = html; };
+const loading = () => show('<p class="muted">Завантаження…</p>');
+const message = (title, text) => show(`<section class="narrow"><h1>${esc(title)}</h1><p class="muted">${esc(text)}</p><a class="btn ghost" href="#/">На головну</a></section>`);
+
+/* ---------- navigation ---------- */
+const initial = (s) => (String(s || '').trim()[0] || '•').toUpperCase();
+let pendingScroll = null;
+function renderNav() {
+  const cur = location.hash.split('?')[0] || '#/';
+  const curFull = location.hash || '#/';
+  const a = (h, t, on, extra = '') => `<a href="${h}" class="${on ? 'on ' : ''}${extra}">${t}</a>`;
+  let html;
+  if (session && profile) {
+    const venue = profile.role === 'venue';
+    const admin = profile.role === 'admin';
+    const links = admin
+      ? [['#/admin?t=refunds', 'Повернення', ['#/admin']], ['#/admin?t=docs', 'Документи', []], ['#/admin?t=stats', 'Статистика', []]]
+      : venue
+      ? [['#/venue', 'Мої зміни', ['#/venue']], ['#/workers', 'Виконавці', ['#/workers', '#/unlock', '#/contact']], ['#/payments', 'Мої оплати', ['#/payments']]]
+      : [['#/shifts', 'Відкриті зміни', ['#/shifts']], ['#/my', 'Мої відгуки', ['#/my']], ['#/profile', 'Профіль', ['#/profile', '#/views']]];
+    const bell = `Сповіщення${unread ? `<span class="badge">${unread > 9 ? '9+' : unread}</span>` : ''}`;
+    const first = String(profile.full_name || '').split(' ')[0] || (admin ? 'Адмін' : venue ? 'Заклад' : 'Профіль');
+    html = links.map(([h, t, set]) => a(h, t, admin ? curFull === h || (h.includes('refunds') && curFull === '#/admin') : set.includes(cur))).join('') + a('#/notify', bell, cur === '#/notify') +
+      `<a class="user-chip" href="${admin ? '#/admin' : venue ? '#/venue' : '#/profile'}" aria-label="${esc(first)}"><i>${esc(initial(first))}</i><span>${esc(first)}</span></a><button class="out" data-action="logout">Вийти</button>`;
+  } else {
+    html = a('#/how', 'Як це працює', cur === '#/how', 'nav-hide') +
+      `<a href="#/" class="nav-hide" data-action="go" data-to="venue">Закладам</a><a href="#/" class="nav-hide" data-action="go" data-to="worker">Виконавцям</a>` +
+      a('#/login', 'Увійти', cur === '#/login') + `<a class="btn sm brand join" href="#/signup">Реєстрація</a>`;
+  }
+  $nav.innerHTML = html;
+}
+
+async function refreshUnread() {
+  const { count } = await sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+  unread = count || 0;
+}
+
+async function loadProfile() {
+  const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  if (error) throw error;
+  profile = data;
+}
+
+const BASE_TITLE = 'Quick Shift: підробіток у кав’ярнях і ресторанах Львова. Зміни для HoReCa';
+const PAGE_TITLES = { how: 'Як це працює | Quick Shift', terms: 'Умови користування | Quick Shift', refund: 'Повернення коштів | Quick Shift', privacy: 'Політика конфіденційності | Quick Shift', login: 'Вхід | Quick Shift', signup: 'Реєстрація | Quick Shift' };
+function setSeo(path) {
+  document.title = session ? 'Quick Shift' : PAGE_TITLES[path] || BASE_TITLE;
+  const c = document.getElementById('canon');
+  if (c && location.protocol.startsWith('http')) c.href = location.origin + '/';
+  let r = document.querySelector('meta[name=robots]');
+  if (r) r.content = session || path === 'login' || path === 'signup' ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
+}
+async function route() {
+  const my = ++seq;
+  document.body.dataset.page = '';
+  if (!(location.hash || '').startsWith('#/notify')) prevHash = location.hash || '#/';
+  const [path, qs] = (location.hash.replace(/^#\/?/, '') || '').split('?');
+  const params = new URLSearchParams(qs || '');
+  setSeo(path);
+  try {
+    if (path === 'privacy') { renderNav(); return viewPrivacy(); }
+    if (path === 'terms') { renderNav(); return viewTerms(); }
+    if (path === 'refund') { renderNav(); return viewRefund(); }
+    if (path === 'how') { renderNav(); document.body.dataset.page = 'landing'; return viewHow(); }
+    if (!session) {
+      renderNav();
+      if (path === 'login') return viewAuth('login', params);
+      if (path === 'signup') return viewAuth('signup', params);
+      document.body.dataset.page = 'landing';
+      viewLanding();
+      if (pendingScroll) { const id = pendingScroll; pendingScroll = null; setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); }
+      return;
+    }
+    if (!profile) await loadProfile();
+    if (my !== seq) return;
+    if (path !== 'notify') await refreshUnread();
+    if (my !== seq) return;
+    renderNav();
+    if (!profile) return message('Профіль не знайдено', 'Спробуйте вийти й зареєструватись знову.');
+    loading();
+    if (path === 'notify') return await viewNotify(my);
+    if (profile.role === 'venue') {
+      if (path === 'workers') return await viewWorkers(my);
+      if (path === 'unlock') return await viewUnlock(my, params);
+      if (path === 'contact') return await viewContact(my, params);
+      if (path === 'payments') return await viewPayments(my);
+      return await viewVenue(my);
+    }
+    if (profile.role === 'worker') {
+      if (path === 'my') return await viewMy(my);
+      if (path === 'profile') return await viewProfile(my);
+      if (path === 'views') return await viewViews(my);
+      return await viewFeed(my);
+    }
+    if (profile.role === 'admin') return await viewAdmin(my, params);
+    return message('Невідома роль', 'Зверніться до підтримки.');
+  } catch (err) {
+    if (my !== seq) return;
+    show(`<section class="narrow"><h1>Не вдалося завантажити</h1><p class="muted">${esc(human(err))}</p><button class="btn" data-action="reload">Спробувати ще раз</button></section>`);
+  }
+}
+
+/* ---------- privacy policy ---------- */
+// Заповніть реквізити перед запуском
+const OPERATOR = { name: 'Голубовський Олексій Любомирович', address: 'м. Київ, 01013, вул. Верхогляда Андрія, 14-А', email: 'quickshift.lviv@gmail.com' };
+const POLICY_DATE = '27 листопада 2026 р.';
+function viewPrivacy() {
+  const o = OPERATOR;
+  show(`<section class="narrow legal"><h1 class="t-notify">Політика конфіденційності</h1>
+    <p class="muted">Остання редакція: ${POLICY_DATE}</p>
+    <div class="card legal-body">
+    <h2>1. Хто обробляє ваші дані</h2>
+    <p>Сайт Quick Shift (далі — «Платформа») належить ФОП ${esc(o.name)}, адреса: ${esc(o.address)}. Звернення щодо даних: <b>${esc(o.email)}</b>. Ми є володільцем ваших персональних даних і обробляємо їх відповідно до Закону України «Про захист персональних даних».</p>
+    <h2>2. Які дані ми збираємо</h2>
+    <ul>
+      <li><b>Акаунт:</b> ім’я, пошта, телефон або Telegram, роль (заклад чи виконавець), пароль (зберігається лише у захищеному вигляді).</li>
+      <li><b>Виконавець:</b> навички, досвід, рейтинг і відгуки, відмітки приходу та відходу зі змін.</li>
+      <li><b>Заклад:</b> назва, тип, адреса, район, опубліковані зміни.</li>
+      <li><b>Документи:</b> санітарна книжка та документ, що посвідчує особу, якщо ви їх завантажуєте або надаєте через «Дію». Файли доступні вам та закладам, які відкрили ваш контакт; до оплати заклад бачить лише назви документів.</li>
+      <li><b>Платежі закладів:</b> сума (80 грн за відкритий контакт), дата, квитанція та останні 4 цифри картки. Повний номер картки ми не зберігаємо, його обробляє платіжний провайдер.</li>
+      <li><b>Telegram:</b> ідентифікатор чату, якщо ви підключили сповіщення.</li>
+      <li><b>Технічні дані:</b> дані сесії в браузері, потрібні для входу. Рекламних трекерів ми не використовуємо.</li>
+    </ul>
+    <h2>3. Навіщо ми це робимо</h2>
+    <ul>
+      <li>створити й підтримувати ваш акаунт;</li>
+      <li>показувати зміни, приймати відгуки й підтверджувати, що виконавець — реальна, перевірена людина;</li>
+      <li>приймати оплату за відкриття контакту виконавця;</li>
+      <li>надсилати важливі сповіщення (на сайті та в Telegram);</li>
+      <li>рахувати рейтинги та формувати короткий підсумок відгуків за допомогою ШІ;</li>
+      <li>виконувати вимоги закону.</li>
+    </ul>
+    <p>Підстава: ваша згода, виконання договору з вами (умов користування Платформою) та вимоги законодавства.</p>
+    <h2>4. Кому ми передаємо дані</h2>
+    <ul>
+      <li><b>Заклади:</b> до оплати заклад бачить лише ім’я (з першою літерою прізвища), рейтинг, навички, досвід, район і те, які документи додано. Телефон або Telegram і самі файли документів відкриваються закладу лише після того, як він оплатив відкриття контакту. Виконавець бачить, які заклади відкрили його контакт.</li>
+      <li><b>Постачальники послуг:</b> хостинг і база даних (Supabase), Telegram (сповіщення), платіжний провайдер (оплата), служби «Дії» (вхід і документи, коли підключені), постачальник ШІ для підсумків відгуків (передаються лише тексти відгуків без контактних даних).</li>
+      <li><b>Державні органи:</b> лише за законною вимогою.</li>
+    </ul>
+    <p>Ми не продаємо ваші дані і не передаємо їх у країни-агресори та підсанкційним особам.</p>
+    <h2>5. Скільки ми зберігаємо дані</h2>
+    <p>Поки у вас є акаунт. Після видалення акаунта ми видаляємо або знеособлюємо дані, крім тих, які зобов’язані зберігати за законом (наприклад, платіжні записи для обліку). Завантажені документи ви можете видалити самі в профілі будь-коли.</p>
+    <h2>6. Ваші права</h2>
+    <p>Ви можете: дізнатися, які дані ми маємо; виправити їх; вимагати видалення; відкликати згоду; заперечити проти обробки; подати скаргу до Уповноваженого Верховної Ради України з прав людини. Напишіть на ${esc(o.email)} — ми відповімо протягом 30 днів.</p>
+    <h2>7. Безпека</h2>
+    <p>Дані передаються через захищене з’єднання (HTTPS), доступ до таблиць обмежений правилами доступу на рівні бази даних, документи зберігаються у закритому сховищі. У разі витоку даних ми повідомимо вас і відповідні органи.</p>
+    <h2>8. Вік</h2>
+    <p>Платформа призначена для осіб від 18 років.</p>
+    <h2>9. Зміни</h2>
+    <p>Ми можемо оновлювати політику. Нова редакція набирає чинності з моменту публікації на цій сторінці, дата зверху.</p>
+    </div></section>`);
+}
+
+
+
+/* ---------- admin ---------- */
+const RF_REASONS = { unreachable: 'Виконавець не відповідає', wrong_data: 'Дані в анкеті неправдиві', refused: 'Виконавець відмовився', duplicate: 'Подвійне списання або помилка', other: 'Інша причина' };
+async function viewAdmin(my, params) {
+  const tab = ['refunds', 'docs', 'stats'].includes(params.get('t')) ? params.get('t') : 'refunds';
+  const tabs = `<div class="chips" role="tablist">${[['refunds', 'Повернення'], ['docs', 'Документи'], ['stats', 'Статистика']].map(([k, t]) => `<a class="fchip${tab === k ? ' on' : ''}" href="#/admin?t=${k}">${t}</a>`).join('')}</div>`;
+  let body = '';
+  if (tab === 'refunds') {
+    const { data: rs, error } = await sb.from('refund_requests').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    const ids = (rs || []).map((r) => r.unlock_id);
+    const us = ids.length ? (await sb.from('contact_unlocks').select('id, venue_id, worker_id, receipt, method, last4, amount, created_at').in('id', ids)).data || [] : [];
+    const vids = [...new Set(us.map((u) => u.venue_id))], wids = [...new Set(us.map((u) => u.worker_id))];
+    const vs = vids.length ? (await sb.from('venues').select('id, name, owner_id').in('id', vids)).data || [] : [];
+    const ps = wids.length ? (await sb.from('profiles').select('id, full_name, phone').in('id', wids)).data || [] : [];
+    const U = Object.fromEntries(us.map((u) => [u.id, u])), V = Object.fromEntries(vs.map((v) => [v.id, v])), P = Object.fromEntries(ps.map((p) => [p.id, p]));
+    const card = (r) => {
+      const u = U[r.unlock_id] || {}, v = V[u.venue_id] || {}, p = P[u.worker_id] || {};
+      const open = r.status === 'pending';
+      return `<div class="card"><div class="shift-head"><div><h3>${esc(v.name || 'Заклад')} → ${esc(p.full_name || 'Виконавець')}</h3>
+        <div class="muted small">${esc(dtf.format(new Date(r.created_at)))} · квитанція ${esc(u.receipt || '—')} · ${esc(PAY_METHODS[u.method] === 'картку' ? 'картка' : (PAY_METHODS[u.method] || u.method || ''))}${u.last4 ? ' •••• ' + esc(u.last4) : ''} · ${money(u.amount || UNLOCK_PRICE)}</div>
+        <div class="muted small">Контакт виконавця: ${esc(p.phone || '—')}</div></div>${pill(open ? 'Очікує' : r.status === 'approved' ? 'Схвалено' : 'Відхилено', open ? 'warn' : r.status === 'approved' ? 'ok' : '')}</div>
+        <p><b>${esc(RF_REASONS[r.reason] || r.reason)}</b>${r.comment ? '. ' + esc(r.comment) : ''}</p>
+        ${open ? `<div class="line"><input class="rn" placeholder="Коментар для закладу (необов’язково)" maxlength="300" style="flex:1;min-width:200px"><div class="actions"><button class="btn sm" data-action="refundDecide" data-id="${esc(r.id)}" data-st="approved">Схвалити</button><button class="btn ghost sm" data-action="refundDecide" data-id="${esc(r.id)}" data-st="rejected">Відхилити</button></div></div>
+        <p class="muted small">Після «Схвалити» поверніть 80 ₴ закладу у кабінеті банку або еквайра: сайт гроші сам не повертає.</p>` : r.admin_note ? `<p class="muted small">Коментар: ${esc(r.admin_note)}</p>` : ''}</div>`;
+    };
+    const pend = (rs || []).filter((r) => r.status === 'pending'), done = (rs || []).filter((r) => r.status !== 'pending');
+    body = `<h2>Очікують рішення (${pend.length})</h2><div class="list">${pend.map(card).join('') || '<div class="empty">Нових заявок немає.</div>'}</div>
+      ${done.length ? `<h2>Оброблені</h2><div class="list">${done.map(card).join('')}</div>` : ''}`;
+  } else if (tab === 'docs') {
+    const { data: ds, error } = await sb.from('documents').select('*').order('created_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    const oids = [...new Set((ds || []).map((d) => d.owner_id))];
+    const ps = oids.length ? (await sb.from('profiles').select('id, full_name').in('id', oids)).data || [] : [];
+    const P = Object.fromEntries(ps.map((p) => [p.id, p.full_name]));
+    const st = { pending: ['Очікує', 'warn'], verified: ['Перевірено', 'ok'], rejected: ['Відхилено', ''] };
+    body = `<h2>Документи виконавців</h2><div class="list">${(ds || []).map((d) => `<div class="card"><div class="shift-head"><div><h3>${esc(DOC_KINDS[d.kind] || d.kind)}</h3>
+      <div class="muted small">${esc(P[d.owner_id] || 'Виконавець')} · ${esc(d.file_name)}${d.source === 'diia' ? ' · з Дії' : ''} · ${esc(dtf.format(new Date(d.created_at)))}</div></div>${pill(...(st[d.status] || [d.status, '']))}</div>
+      <div class="actions">${d.file_path ? `<button class="btn ghost sm" data-action="opendoc" data-path="${esc(d.file_path)}">Переглянути файл</button>` : ''}
+      <button class="btn sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="verified">Підтвердити</button>
+      <button class="btn ghost sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="rejected">Відхилити</button></div></div>`).join('') || '<div class="empty">Документів ще немає.</div>'}</div>`;
+  } else {
+    const c = async (t, f) => { let q = sb.from(t).select('id', { count: 'exact', head: true }); if (f) q = f(q); return (await q).count || 0; };
+    const [workers, venues, shifts, openShifts, unlocks, refPend] = await Promise.all([
+      c('profiles', (q) => q.eq('role', 'worker')), c('profiles', (q) => q.eq('role', 'venue')), c('shifts'),
+      c('shifts', (q) => q.eq('status', 'open')), c('contact_unlocks'), c('refund_requests', (q) => q.eq('status', 'pending')),
+    ]);
+    const box = (t, v) => `<div class="card"><div class="muted small">${t}</div><div class="big">${v}</div></div>`;
+    body = `<div class="stats">${box('Виконавців', workers)}${box('Закладів', venues)}${box('Змін усього', shifts)}${box('Відкритих змін', openShifts)}${box('Відкрито контактів', unlocks)}${box('Дохід (80 ₴ × контакти)', money(unlocks * UNLOCK_PRICE))}${box('Заявок на повернення', refPend)}</div>
+      <p class="muted small">Дохід без урахування схвалених повернень.</p>`;
+  }
+  if (my !== seq) return;
+  show(`<div class="page-head"><h1>Адмін-панель</h1></div>${tabs}${body}`);
+}
+
+/* ---------- terms & refund ---------- */
+function viewTerms() {
+  const o = OPERATOR;
+  show(`<section class="narrow legal"><h1 class="t-notify">Умови користування й публічна оферта</h1>
+    <p class="muted">Остання редакція: ${POLICY_DATE}</p>
+    <div class="card legal-body">
+    <h2>1. Загальні положення</h2>
+    <p>Ці умови є публічною пропозицією (офертою) ФОП ${esc(o.name)}, адреса: ${esc(o.address)} (далі — «Quick Shift»), укласти договір про користування сайтом Quick Shift (далі — «Платформа»). Користуючись Платформою, реєструючись або оплачуючи відкриття контакту, ви погоджуєтесь з цими умовами.</p>
+    <h2>2. Що ми робимо</h2>
+    <p>Quick Shift є інформаційним майданчиком. Ми показуємо анкети виконавців і зміни закладів, надсилаємо сповіщення та після оплати відкриваємо закладу контакт виконавця. Quick Shift <b>не є роботодавцем, агентством з працевлаштування чи стороною</b> домовленостей між закладом і виконавцем. Ми не гарантуємо, що виконавець вийде на зміну, а заклад запропонує роботу.</p>
+    <h2>3. Вартість</h2>
+    <ul>
+      <li>Реєстрація, публікація змін, перегляд анкет і відгуки <b>безкоштовні</b>.</li>
+      <li>Відкриття контакту одного виконавця коштує <b>${UNLOCK_PRICE} грн</b> і сплачується один раз за кожного виконавця. Повторний перегляд цього контакту безкоштовний.</li>
+      <li>Для виконавців Платформа безкоштовна.</li>
+      <li>Ціна може змінюватись. Нова ціна не впливає на вже сплачені контакти.</li>
+    </ul>
+    <h2>4. Оплата й відкриття контакту</h2>
+    <p>Послуга вважається наданою в момент, коли контакт відкрито на екрані. Квитанцію з номером ви бачите одразу, історія платежів доступна в розділі «Мої оплати». Умови повернення коштів описано на сторінці <a href="#/refund">«Повернення коштів»</a>.</p>
+    <h2>5. Розрахунки між закладом і виконавцем</h2>
+    <p>Ставку, графік та оплату праці заклад і виконавець узгоджують між собою напряму. Заклад сам відповідає за оформлення відносин із виконавцем, виплату винагороди й сплату податків відповідно до законодавства України. Quick Shift не приймає, не зберігає й не виплачує гроші за роботу.</p>
+    <h2>6. Обов’язки користувачів</h2>
+    <ul>
+      <li>Надавати достовірні дані й актуальні документи.</li>
+      <li>Заклад використовує отримані контакти лише для пропозиції роботи конкретному виконавцю, не передає їх третім особам і не додає до розсилок.</li>
+      <li>Заборонено обходити оплату, збирати анкети автоматично, публікувати неправдиві зміни, ображати чи залякувати інших користувачів.</li>
+      <li>Користувач має бути повнолітнім.</li>
+    </ul>
+    <h2>7. Відгуки й рейтинг</h2>
+    <p>Залишити відгук можуть сторони, між якими було відкрито контакт, після завершення зміни. Ми можемо видалити відгук, який містить образи, персональні дані третіх осіб або явно неправдиву інформацію.</p>
+    <h2>8. Обмеження доступу</h2>
+    <p>Ми можемо тимчасово або остаточно обмежити доступ до Платформи, якщо користувач порушує ці умови або закон. Ви можете видалити акаунт, написавши нам.</p>
+    <h2>9. Відповідальність</h2>
+    <p>Quick Shift не відповідає за дії користувачів, якість виконаної роботи, збитки через неявку чи відмову, а також за перерви в роботі Платформи, спричинені не залежними від нас обставинами. Наша відповідальність перед користувачем обмежується сумою, яку він сплатив за відповідний контакт, якщо інше не встановлено законом.</p>
+    <h2>10. Персональні дані</h2>
+    <p>Як ми обробляємо дані, описано в <a href="#/privacy">Політиці конфіденційності</a>.</p>
+    <h2>11. Застосовне право й спори</h2>
+    <p>Умови регулюються законодавством України. Спір ми спершу намагаємось вирішити листуванням: ${esc(o.email)}. Якщо не вдалось, спір розглядає суд за законом.</p>
+    <h2>12. Реквізити</h2>
+    <p>ФОП ${esc(o.name)}<br>${esc(o.address)}<br>${esc(o.email)}</p>
+    <h2>13. Зміни</h2>
+    <p>Ми можемо змінювати умови. Нова редакція діє з моменту публікації на цій сторінці.</p>
+    </div></section>`);
+}
+
+function viewRefund() {
+  const o = OPERATOR;
+  show(`<section class="narrow legal"><h1 class="t-notify">Повернення коштів</h1>
+    <p class="muted">Остання редакція: ${POLICY_DATE}</p>
+    <div class="card legal-body">
+    <p>Ви платите ${UNLOCK_PRICE} грн за відкриття контакту виконавця. Ми хочемо, щоб ви не платили за контакт, який не спрацював, тому повертаємо кошти у випадках нижче.</p>
+    <h2>Коли ми повертаємо ${UNLOCK_PRICE} грн</h2>
+    <ul>
+      <li><b>Виконавець не відповідає.</b> Номер або Telegram недійсні, або виконавець не відповів після кількох спроб зв’язатись протягом доби.</li>
+      <li><b>Дані в анкеті не відповідають дійсності.</b> Наприклад, виконавець явно не той, ким представився, або документ, що бачите в анкеті, неправдивий.</li>
+      <li><b>Виконавець відмовився від співпраці</b> одразу після відкриття контакту, ще до будь-яких домовленостей.</li>
+      <li><b>Подвійне списання або технічна помилка</b> на нашому боці.</li>
+    </ul>
+    <h2>Коли повернення не передбачене</h2>
+    <ul>
+      <li>Ви домовились із виконавцем, а потім передумали або знайшли іншого.</li>
+      <li>Виконавець не вийшов на зміну чи погано працював після домовленості. Залиште відгук, це впливає на його рейтинг.</li>
+      <li>Заявку подано пізніше ніж через 72 години після оплати.</li>
+      <li>Ви передали контакт третім особам або порушили <a href="#/terms">умови користування</a>.</li>
+    </ul>
+    <h2>Як подати заявку</h2>
+    <ol>
+      <li>Відкрийте розділ «Мої оплати».</li>
+      <li>Натисніть «Запросити повернення» біля потрібного платежу, оберіть причину й коротко опишіть, що сталося.</li>
+      <li>Ми розглянемо заявку протягом 3 робочих днів і повідомимо про рішення на сайті та в Telegram.</li>
+    </ol>
+    <h2>Як і коли повертаємо гроші</h2>
+    <p>Повертаємо на ту саму картку або спосіб оплати, яким ви платили. Банк зазвичай зараховує кошти протягом кількох робочих днів після нашого рішення. На одну оплату можна подати одну заявку.</p>
+    <h2>Якщо ви не згодні з рішенням</h2>
+    <p>Напишіть на ${esc(o.email)}, вкажіть номер квитанції. Ми ще раз розглянемо ситуацію. Це не обмежує ваших прав за законодавством про захист прав споживачів.</p>
+    </div></section>`);
+}
+
+/* ---------- views: public ---------- */
+function viewLanding() {
+  show(`
+  <section class="l-hero">
+    <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · підробіток за потреби</div>
+    <h1 class="l-h1">
+      <span class="l-line"><span>Зміна швидко.</span></span>
+      <span class="l-line l2"><span>Сьогодні.<i class="l-under"></i></span></span>
+    </h1>
+    <p class="l-sub l-in d2">Людина на зміну за кілька хвилин. Домовляйтесь напряму, без посередників.</p>
+    <div class="l-cta l-in d3">
+      <a class="btn lg" href="#/signup?role=venue">Я заклад</a>
+      <a class="btn lg white" href="#/signup?role=worker">Шукаю зміну</a>
+    </div>
+    <div class="l-float w f1" aria-hidden="true"><b>Бариста</b><small>Центр · 18:00</small><strong>900 ₴</strong></div>
+    <div class="l-float o f2" aria-hidden="true"><b>Кухар</b><small>Личаків · 12:00</small><strong>1 100 ₴</strong></div>
+    <div class="l-float k f3" aria-hidden="true"><b>Офіціант</b><small>Сихів · 19:00</small><strong>800 ₴</strong></div>
+    <div class="l-float w f4" aria-hidden="true"><b>Адміністратор</b><small>Замарстинів · 20:00</small><strong>1 000 ₴</strong></div>
+  </section>
+
+  <section id="how" class="l-wrap" style="padding-top:96px">
+    <div class="l-eyebrow rv">Як це працює</div>
+    <h2 class="l-h2 rv">Три кроки до закритої зміни</h2>
+    <div class="l-steps">
+      <div class="l-card rv"><div class="l-num">1</div><h3>Заклад публікує зміну</h3><p>Роль, час, ставка — це займає хвилину. Виконавці теж залишають свою анкету.</p></div>
+      <div class="l-card rv s2"><div class="l-num">2</div><h3>Виконавці відгукуються</h3><p>Ви бачите ім’я, рейтинг, навички й досвід. Сповіщення приходять у Telegram.</p></div>
+      <div class="l-card rv s3"><div class="l-num">3</div><h3>Відкрийте контакт — ${UNLOCK_PRICE} ₴</h3><p>Платите лише за того, хто вам підходить. Далі домовляєтесь напряму.</p></div>
+    </div>
+    <p style="margin-top:24px"><a class="btn ghost" href="#/how">Розповісти докладніше</a></p>
+  </section>
+
+  <section class="l-wrap l-aud">
+    <div id="venue" class="l-box white rv">
+      <div class="l-eyebrow">Для закладів</div>
+      <h3>Не вистачає людей на вечір?</h3>
+      <p>Опублікуйте зміну або перегляньте анкети. Контакт виконавця відкривається за ${UNLOCK_PRICE} ₴.</p>
+      <a class="btn" href="#/signup?role=venue">Створити зміну</a>
+    </div>
+    <div id="worker" class="l-box orange rv s2">
+      <div class="l-eyebrow">Для виконавців</div>
+      <h3>Хочете підробіток сьогодні?</h3>
+      <p>Обирайте зміни поруч і відгукуйтесь в один клік. Для виконавців це безкоштовно.</p>
+      <a class="btn white" href="#/signup?role=worker">Знайти зміну</a>
+    </div>
+  </section>
+
+  <section class="l-faq">
+    <h2 class="l-h2 rv" style="margin-bottom:24px">Питання та відповіді</h2>
+    <div class="row rv"><b>Скільки коштує для закладу?</b><p>Публікація змін і перегляд анкет безкоштовні. Контакт виконавця відкривається за ${UNLOCK_PRICE} ₴, одноразово, лише за тих, хто вам підходить.</p></div>
+    <div class="row rv s2"><b>Як перевіряєте виконавців?</b><p>Профіль, документи, відгуки закладів і рейтинг після кожної зміни.</p></div>
+    <div class="row rv s3"><b>Хто платить виконавцю?</b><p>Заклад, напряму, за домовленістю між вами. Quick Shift не бере участі в розрахунках і не є роботодавцем.</p></div>
+  </section>
+
+  <section class="l-wrap" style="padding-bottom:72px">
+    <div class="l-final rv">
+      <h2>Зміна швидко. <span>Сьогодні.</span></h2>
+      <a class="btn brand lg" href="#/signup">Зареєструватись</a>
+    </div>
+  </section>`);
+}
+
+function viewHow() {
+  const step = (n, t, p, cls = '') => `<div class="hw-step rv${n === 2 ? ' s2' : n === 3 ? ' s3' : ''}"><div class="hw-num">${n}</div><div class="hw-card ${cls}"><h3>${t}</h3><p>${p}</p></div></div>`;
+  show(`
+  <section class="hw-hero">
+    <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · підробіток на запит</div>
+    <h1 class="l-h1 hw-h1"><span class="l-line"><span>Як це</span></span><span class="l-line l2"><span>працює<i class="l-under"></i></span></span></h1>
+    <p class="l-sub l-in d2">Від анкети до домовленості за кілька хвилин. Ми лише зводимо вас, а умови й оплату ви узгоджуєте напряму.</p>
+    <div class="l-cta l-in d3"><a class="btn lg" href="#/how" data-action="go" data-to="hw-venue">Я заклад</a><a class="btn lg white" href="#/how" data-action="go" data-to="hw-worker">Шукаю зміну</a></div>
+  </section>
+
+  <section id="hw-venue" class="l-wrap hw-sec">
+    <div class="l-eyebrow rv">Для закладів</div>
+    <h2 class="l-h2 rv">Знайдіть людину на зміну за чотири кроки</h2>
+    <div class="hw-grid">
+      ${step(1, 'Опублікуйте зміну', 'Роль, дата, час, орієнтовна ставка й нотатка. Це безкоштовно й займає хвилину.')}
+      ${step(2, 'Отримайте відгуки', 'Бачите ім’я, рейтинг, навички та досвід. Телефон і Telegram поки приховані. Можна й самим переглянути анкети.')}
+      ${step(3, `Відкрийте контакт — ${UNLOCK_PRICE} ₴`, 'Оплата за конкретного виконавця: картка, Apple Pay, Google Pay або monopay. Телефон і Telegram одразу на екрані.', 'hot')}
+      ${step(4, 'Домовтесь напряму', 'Час, ставка, оплата — між вами й виконавцем. Після зміни залиште відгук, це допоможе іншим.')}
+    </div>
+    <p style="margin-top:34px"><a class="btn" href="#/signup?role=venue">Створити зміну</a></p>
+  </section>
+
+  <section id="hw-worker" class="hw-dark">
+    <div class="hw-in">
+      <div class="l-eyebrow rv">Для виконавців</div>
+      <h2 class="l-h2 rv">Підробіток поруч, і це безкоштовно</h2>
+      <div class="hw-grid dark">
+        ${step(1, 'Створіть анкету', 'Ім’я, навички, досвід, санітарна книжка. Ваш телефон і Telegram приховані від усіх.')}
+        ${step(2, 'Відгукуйтесь на зміни', 'Обирайте зміни у своєму районі й відгукуйтесь в один клік. Нові зміни приходять у Telegram.')}
+        ${step(3, 'Заклад відкриває контакт', 'Ви отримуєте сповіщення, що вами зацікавились. Заклад сам платить за відкриття, вам це нічого не коштує.', 'hot')}
+        ${step(4, 'Домовтесь і працюйте', 'Ставку й графік узгоджуєте із закладом напряму. Після зміни отримуєте відгук і рейтинг.')}
+      </div>
+      <p style="margin-top:34px"><a class="btn white" href="#/signup?role=worker">Знайти зміну</a></p>
+    </div>
+  </section>
+
+  <section class="l-wrap hw-price">
+    <div class="hw-cost l-card rv"><div class="l-eyebrow">Скільки коштує</div><div class="hw-sum">${UNLOCK_PRICE} ₴</div><b>за один відкритий контакт</b>
+      <ul class="hw-list"><li>Публікація змін, 0 ₴</li><li>Перегляд анкет, 0 ₴</li><li>Відгуки виконавців, 0 ₴</li><li>Для виконавців, 0 ₴</li></ul></div>
+    <div class="hw-roles rv s2">
+      <div class="l-card"><h3>Що робить Quick Shift</h3><p>Показує анкети й зміни, відкриває контакт після оплати, надсилає сповіщення й зберігає рейтинги.</p></div>
+      <div class="l-card"><h3>Що робить заклад</h3><p>Обирає виконавця, домовляється про умови й сам оплачує працю.</p></div>
+      <div class="l-card"><h3>Що робить виконавець</h3><p>Підтримує свою анкету актуальною й виходить на зміну за домовленістю із закладом.</p></div>
+    </div>
+  </section>
+
+  <section class="l-faq">
+    <h2 class="l-h2 rv" style="margin-bottom:24px">Часті запитання</h2>
+    <div class="row rv"><b>Чому контакт платний?</b><p>Ви платите лише тоді, коли знайшли того, хто підходить. Жодних абонплат і комісій із зарплати.</p></div>
+    <div class="row rv s2"><b>Хто платить виконавцю?</b><p>Заклад, напряму, за домовленістю між вами. Quick Shift не бере участі в розрахунках і не є роботодавцем.</p></div>
+    <div class="row rv s3"><b>Як ви перевіряєте виконавців?</b><p>Анкета, документи, відгуки закладів і рейтинг після кожної зміни.</p></div>
+    <div class="row rv"><b>Чи платять виконавці?</b><p>Ні. Для виконавців усе безкоштовно.</p></div>
+  </section>
+
+  <section class="l-wrap" style="padding-bottom:72px">
+    <div class="l-final rv">
+      <h2>Готові знайти людину <span>на сьогодні?</span></h2>
+      <a class="btn brand lg" href="#/signup">Зареєструватись</a>
+    </div>
+  </section>`);
+}
+
+function viewAuth(mode, params) {
+  const signup = mode === 'signup';
+  const role = params.get('role') === 'worker' ? 'worker' : 'venue';
+  show(`
+  <section class="narrow">
+    <h1>${signup ? 'Реєстрація' : 'Вхід'}</h1>
+    <div class="card diia-card">${diiaBtn(signup ? 'Зареєструватись через' : 'Увійти через')}${signup ? '<p class="muted small">Ім’я та документи підтягнуться автоматично — нічого заповнювати вручну</p>' : ''}<div class="or"><span>${signup ? 'або заповніть вручну' : 'або з поштою'}</span></div></div>
+    <form class="card form" data-form="${mode}">
+      ${signup ? `
+      <fieldset class="seg"><legend>Хто ви?</legend>
+        <label><input type="radio" name="role" value="venue" ${role === 'venue' ? 'checked' : ''}><span>Заклад</span></label>
+        <label><input type="radio" name="role" value="worker" ${role === 'worker' ? 'checked' : ''}><span>Шукаю зміни</span></label>
+      </fieldset>
+      <label>Ім’я<input name="full_name" required autocomplete="name"></label>
+      <label>Телефон або Telegram<input name="phone" required autocomplete="tel"></label>` : ''}
+      <label>Пошта<input type="email" name="email" required autocomplete="email"></label>
+      <label>Пароль<input type="password" name="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
+      ${signup ? '<p class="muted small">Виконавець: ваш телефон або Telegram прихований, його бачить лише заклад, який відкрив контакт.</p><label class="terms"><input type="checkbox" name="agree"><span>Мені є 18 років. Погоджуюсь з <a href="#/terms" target="_blank">умовами користування</a> і <a href="#/privacy" target="_blank">політикою конфіденційності</a>.</span></label>' : ''}
+      <button class="btn" type="submit">${signup ? 'Створити акаунт' : 'Увійти'}</button>
+    </form>
+    <p class="muted">${signup ? 'Вже є акаунт? <a href="#/login">Увійти</a>' : 'Ще немає акаунта? <a href="#/signup">Зареєструватись</a>'}</p>
+  </section>`);
+}
+
+/* ---------- views: venue ---------- */
+const venueSetupHtml = () => `
+  <section class="narrow">
+    <h1>Розкажіть про ваш заклад</h1>
+    <p class="muted">Це бачитимуть виконавці біля ваших змін. Працюємо по всьому Львову.</p>
+    <form class="card form" data-form="venue">
+      <label>Назва<input name="name" required maxlength="80"></label>
+      <label>Тип<select name="venue_type">${options(VENUE_TYPES)}</select></label>
+      <label>Район<select name="district">${options(DISTRICTS)}</select></label>
+      <label>Адреса<input name="address" required maxlength="160" placeholder="вулиця, номер"></label>
+      <button class="btn" type="submit">Зберегти</button>
+    </form>
+  </section>`;
+
+async function loadDirectory(ids) {
+  const { data, error } = await sb.rpc('worker_directory', ids ? { p_ids: ids } : {});
+  if (error) throw error;
+  return data || [];
+}
+
+/* контакти: телефон або Telegram */
+const contactInfo = (raw) => {
+  const v = String(raw || '').trim();
+  if (/^@\w{4,}$/.test(v)) return { tg: v };
+  const d = v.replace(/[^\d+]/g, '');
+  if (d.replace(/\D/g, '').length >= 9) return { tel: v, href: 'tel:' + d };
+  return { text: v };
+};
+const contactBtns = (raw) => {
+  const c = contactInfo(raw);
+  if (c.tg) return `<strong>${esc(c.tg)}</strong><a class="btn ghost sm" href="https://t.me/${esc(c.tg.slice(1))}" target="_blank" rel="noopener">Telegram</a>`;
+  if (c.tel) return `<strong>${esc(c.tel)}</strong><a class="btn ghost sm" href="${esc(c.href)}">Зателефонувати</a>`;
+  return `<strong>${esc(c.text || '—')}</strong>`;
+};
+
+/* документи: до оплати видно, що вони є, але не самі файли */
+const DOC_SHORT = { sanitary: 'Санітарна книжка', id: 'Документ особи', other: 'Інший документ' };
+function docChip(x, unlocked) {
+  const name = (DOC_SHORT[x.kind] || x.kind) + (x.source === 'diia' ? ' (Дія)' : '');
+  const st = x.status === 'verified' ? ' <b>✓</b>' : ' <small>на перевірці</small>';
+  return unlocked && x.path
+    ? `<button type="button" class="dc open" data-action="opendoc" data-path="${esc(x.path)}">📄 ${esc(name)}${st} · Переглянути</button>`
+    : `<span class="dc">🔒 ${esc(name)}${st}</span>`;
+}
+const docsRow = (d) => `<div class="actions docs-row"><span class="muted small docs-l">Документи:</span>${d.docs?.length ? d.docs.map((x) => docChip(x, d.unlocked)).join('') : '<span class="dc none">Документів ще не додано</span>'}</div>`;
+
+function reviewBox(shiftId, subjectId, label) {
+  return `<div class="review"><select aria-label="${esc(label)}">${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${'★'.repeat(n)}</option>`).join('')}</select>
+    <input class="rc" maxlength="300" placeholder="Коротко про зміну (необов’язково)" aria-label="Коментар">
+    <button class="btn ghost sm" data-action="review" data-shift="${esc(shiftId)}" data-subject="${esc(subjectId)}">${esc(label)}</button></div>`;
+}
+
+/* одна анкета виконавця (картка в каталозі або рядок у зміні) */
+function workerBlock(d, o = {}) {
+  const meta = [d.rating_count ? `★ ${Number(d.rating_avg).toFixed(1)} (${d.rating_count})` : 'нові на платформі'];
+  if (d.shifts_completed) meta.push(`змін: ${d.shifts_completed}`);
+  if (d.district) meta.push(`${d.district} р-н`);
+  const side = d.unlocked
+    ? `${pill('Контакт відкрито', 'ok')}${contactBtns(d.phone)}`
+    : `<span class="lock">🔒 +380 •• ••• •• ••</span><a class="btn brand sm" href="#/unlock?w=${esc(d.worker_id)}${o.shift ? '&s=' + esc(o.shift) : ''}">Відкрити контакт · ${UNLOCK_PRICE} ₴</a>`;
+  const skills = (d.skills || []).map((s) => pill(s)).join('');
+  const rev = o.canReview && d.unlocked && !o.reviewed ? reviewBox(o.shift, d.worker_id, 'Оцінити') : '';
+  const sum = o.sums?.[d.worker_id] ? sumHtml(d.worker_id, o.sums[d.worker_id]) : d.rating_count ? `<div data-sum="${esc(d.worker_id)}" hidden></div>` : '';
+  return `<div class="wk-top"><div><h3>${esc(d.name)}</h3><div class="muted small">${esc(meta.join(' · '))}</div></div><div class="actions">${side}</div></div>
+    ${skills ? `<div class="actions">${skills}</div>` : ''}${docsRow(d)}
+    ${d.experience ? `<p class="muted small">${esc(d.experience)}</p>` : ''}${sum}${rev}`;
+}
+
+async function viewVenue(my) {
+  const uid = session.user.id;
+  const { data: venues, error } = await sb.from('venues').select('*').eq('owner_id', uid).order('created_at');
+  if (error) throw error;
+  if (my !== seq) return;
+  if (!venues.length) return show(venueSetupHtml());
+  const venue = venues[0];
+  const [sh, rv] = await Promise.all([
+    sb.from('shifts').select('*, applications(id, status, worker_id)').eq('venue_id', venue.id).order('starts_at', { ascending: false }),
+    sb.from('reviews').select('shift_id, subject_id').eq('author_id', uid),
+  ]);
+  if (sh.error) throw sh.error;
+  const shifts = sh.data || [];
+  const reviewed = new Set((rv.data || []).map((r) => `${r.shift_id}:${r.subject_id}`));
+  const ids = [...new Set(shifts.flatMap((s) => s.applications.filter((a) => a.status !== 'withdrawn').map((a) => a.worker_id)))];
+  const dir = ids.length ? await loadDirectory(ids) : [];
+  const byId = Object.fromEntries(dir.map((d) => [d.worker_id, d]));
+  const sumRows = ids.length ? (await sb.from('review_summaries').select('*').in('subject_id', ids)).data || [] : [];
+  const sums = Object.fromEntries(sumRows.map((x) => [x.subject_id, x]));
+  const stale = dir.filter((d) => d.rating_count && sums[d.worker_id]?.review_count !== d.rating_count).map((d) => d.worker_id);
+  if (my !== seq) return;
+  const tomorrow = ymd(new Date(Date.now() + 864e5));
+  const form = `
+  <details class="card" ${shifts.length ? '' : 'open'}>
+    <summary>+ Нова зміна</summary>
+    <form class="form" data-form="shift">
+      <input type="hidden" name="venue_id" value="${esc(venue.id)}">
+      <div class="grid">
+        <label>Роль<select name="role">${options(SHIFT_ROLES)}</select></label>
+        <label>Дата<input type="date" name="date" min="${ymd(new Date())}" value="${tomorrow}" required></label>
+        <label>Початок<input type="time" name="start" value="18:00" required></label>
+        <label>Кінець<input type="time" name="end" value="23:00" required></label>
+        <label>Орієнтовна ставка, грн/год<input type="number" name="rate" min="1" max="5000" step="5" value="130" required></label>
+        <label>Скільки людей<input type="number" name="slots" min="1" max="50" value="1" required></label>
+      </div>
+      <label>Нотатка для виконавця<textarea name="notes" maxlength="500" placeholder="Форма одягу, що робити, до кого підійти"></textarea></label>
+      <button class="btn" type="submit">Опублікувати зміну</button>
+    </form>
+  </details>`;
+  const cards = shifts.map((s) => {
+    const apps = s.applications.filter((a) => a.status !== 'withdrawn');
+    const open = s.status === 'open' && !isPast(s.starts_at);
+    const past = isPast(s.ends_at);
+    const rows = apps.map((a) => byId[a.worker_id]).filter(Boolean).map((d) => `<div class="wk-row">${workerBlock(d, { shift: s.id, canReview: past, reviewed: reviewed.has(`${s.id}:${d.worker_id}`), sums })}</div>`).join('');
+    return `<article class="card shift">
+      <div class="shift-head"><div><h3>${esc(s.role)}</h3><div class="muted">${esc(when(s.starts_at, s.ends_at))}</div><div class="muted small">≈ ${esc(num(s.hourly_rate))} грн/год · умови й оплату узгоджуєте з виконавцем</div></div>
+        <div class="actions">${pill(apps.length ? `${apps.length} ${apps.length === 1 ? 'відгук' : apps.length < 5 ? 'відгуки' : 'відгуків'}` : 'без відгуків')}${pill(SHIFT_STATUS[s.status] || s.status, s.status === 'open' ? 'warn' : s.status === 'cancelled' ? 'bad' : 'ok')}${open ? `<button class="btn danger sm" data-action="closeShift" data-id="${s.id}">Закрити</button>` : ''}</div></div>
+      ${s.notes ? `<p class="muted small">${esc(s.notes)}</p>` : ''}
+      <div class="apps">${rows || '<p class="muted small">Поки ніхто не відгукнувся. Можна переглянути <a href="#/workers">анкети виконавців</a>.</p>'}</div>
+    </article>`;
+  }).join('');
+  show(`<div class="page-head"><h1>${esc(venue.name)}</h1><p class="muted">${esc([venue.venue_type, venue.district && venue.district + ' район', venue.address].filter(Boolean).join(' · '))}</p></div>
+    <div class="card note">Quick Shift допомагає знайти виконавця. Телефон і Telegram відкриваються після оплати ${UNLOCK_PRICE} ₴. Умови роботи й оплату ви узгоджуєте з виконавцем напряму.</div>
+    ${form}
+    <div class="list">${cards || '<div class="empty">Змін ще немає. Опублікуйте першу, і виконавці її побачать.</div>'}</div>`);
+  refreshSummaries(stale);
+}
+
+function refreshSummaries(ids) {
+  ids.forEach(async (id) => {
+    try {
+      const { data } = await sb.functions.invoke('review-summary', { body: { subject_id: id } });
+      if (data?.summary) document.querySelectorAll(`[data-sum="${id}"]`).forEach((el) => { el.outerHTML = sumHtml(id, data); });
+    } catch { /* підсумок — додатковий, помилку не показуємо */ }
+  });
+}
+
+/* каталог виконавців */
+let dirCache = [];
+const wf = { role: '', district: '', verified: false };
+const WF_ROLES = ['Бариста', 'Офіціант', 'Бармен', 'Кухар', 'Адміністратор'];
+function drawWorkers() {
+  const stem = (r) => r.toLowerCase().slice(0, 5);
+  const list = dirCache.filter((d) => (!wf.role || (d.skills || []).some((s) => s.toLowerCase().includes(stem(wf.role))))
+    && (!wf.district || d.district === wf.district) && (!wf.verified || d.verified));
+  show(`<div class="page-head"><h1>Виконавці</h1></div>
+    <div class="card note">Перегляд анкет безкоштовний. Телефон і Telegram відкриваються за ${UNLOCK_PRICE} ₴ за кожного виконавця, одноразово. Документи (наприклад, санітарну книжку) видно в анкеті одразу як «підтягнуті», а переглянути самі файли можна після відкриття контакту.</div>
+    <div class="actions fchips"><button class="fchip ${wf.role ? '' : 'on'}" data-action="wfilter" data-k="role" data-v="">Усі ролі</button>${WF_ROLES.map((r) => `<button class="fchip ${wf.role === r ? 'on' : ''}" data-action="wfilter" data-k="role" data-v="${esc(r)}">${esc(r)}</button>`).join('')}
+      <select class="fchip fsel ${wf.district ? 'on' : ''}" data-filter="district" aria-label="Район"><option value="">Район: усі</option>${DISTRICTS.map((x) => `<option ${wf.district === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <button class="fchip ${wf.verified ? 'on' : ''}" data-action="wfilter" data-k="verified" data-v="${wf.verified ? '' : '1'}">Перевірені</button></div>
+    <div class="list">${list.map((d) => `<article class="card wk">${workerBlock(d)}</article>`).join('') || '<div class="empty">За цими фільтрами нікого немає. Спробуйте змінити їх.</div>'}</div>`);
+}
+async function viewWorkers(my) {
+  const dir = await loadDirectory();
+  if (my !== seq) return;
+  dirCache = dir;
+  drawWorkers();
+}
+
+/* оплата за відкриття контакту */
+async function viewUnlock(my, params) {
+  const id = params.get('w');
+  const sid = params.get('s');
+  const [d] = await loadDirectory(id ? [id] : []);
+  if (my !== seq) return;
+  if (!d) return message('Не знайдено', 'Такої анкети немає.');
+  if (d.unlocked) { location.hash = `#/contact?w=${id}`; return; }
+  const s = sid ? (await sb.from('shifts').select('role, starts_at, ends_at').eq('id', sid).maybeSingle()).data : null;
+  const venue = (await sb.from('venues').select('name').eq('owner_id', session.user.id).maybeSingle()).data;
+  show(`<section class="narrow wide-ish"><h1>Відкрити контакт</h1>
+    <div class="card form">
+      <div class="shift-head"><div><h3>${esc(d.name)}${d.skills?.length ? ' · ' + esc(d.skills.slice(0, 2).join(', ')) : ''}</h3>${s ? `<div class="muted">${esc(when(s.starts_at, s.ends_at))}${venue ? ' · ' + esc(venue.name) : ''}</div>` : `<div class="muted small">${esc(d.rating_count ? `★ ${Number(d.rating_avg).toFixed(1)} (${d.rating_count})` : 'нові на платформі')}${d.district ? ' · ' + esc(d.district) + ' р-н' : ''}</div>`}</div>${pill('Очікує оплати', 'warn')}</div>
+      <div class="line"><span>Телефон і Telegram виконавця</span><strong>${money(UNLOCK_PRICE)}</strong></div>
+      <div class="line total"><span>Разом до оплати</span><strong>${money(UNLOCK_PRICE)}</strong></div>
+      <p class="muted small">Оплата одноразова. Контакт залишається у вас у розділі «Мої оплати». Документи виконавця теж можна буде переглянути.</p>
+    </div>
+    <form class="card form paybox" data-form="unlock">
+      <input type="hidden" name="w" value="${esc(id)}"><input type="hidden" name="s" value="${esc(sid || '')}">
+      <fieldset class="pm"><legend>Спосіб оплати</legend>
+        <label><input type="radio" name="method" value="apple"><span><i class="pm-ico apple" aria-hidden="true"></i>Apple Pay</span></label>
+        <label><input type="radio" name="method" value="google"><span><i class="pm-ico google" aria-hidden="true"></i>Google Pay</span></label>
+        <label><input type="radio" name="method" value="mono" checked><span><i class="pm-ico mono" aria-hidden="true"></i>monopay</span></label>
+        <label><input type="radio" name="method" value="card"><span><i class="pm-ico cc" aria-hidden="true"></i>Картка</span></label>
+      </fieldset>
+      <div class="cardfields">
+        <label>Номер картки<input name="card" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23"></label>
+        <div class="grid"><label>Термін дії<input name="exp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/РР" maxlength="5"></label>
+        <label>CVV<input name="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" placeholder="•••" maxlength="4"></label></div>
+      </div>
+      <label class="terms"><input type="checkbox" name="terms"><span>Погоджуюсь з <a href="#/terms" target="_blank">умовами сервісу (договір-оферта)</a> і <a href="#/refund" target="_blank">умовами повернення</a>. Розумію, що умови й оплату праці я узгоджую з виконавцем напряму.</span></label>
+      <button class="btn brand paygo" type="submit"><span class="g-card">Сплатити ${money(UNLOCK_PRICE)}</span><span class="g-apple">Сплатити через Apple Pay</span><span class="g-google">Сплатити через Google Pay</span><span class="g-mono">Сплатити через monopay</span></button>
+      <p class="muted small testmode">Тестовий режим: гроші поки не списуються.</p>
+    </form>
+    <div class="card note"><strong>🔒 Безпечна оплата</strong><span class="muted">Дані картки обробляє платіжний провайдер, Quick Shift їх не зберігає.</span></div>
+  </section>`);
+}
+
+/* контакт відкрито */
+async function viewContact(my, params) {
+  const id = params.get('w');
+  const [d] = await loadDirectory(id ? [id] : []);
+  if (my !== seq) return;
+  if (!d) return message('Не знайдено', 'Такої анкети немає.');
+  if (!d.unlocked) { location.hash = `#/unlock?w=${id}`; return; }
+  const u = (await sb.from('contact_unlocks').select('*').eq('worker_id', id).maybeSingle()).data || {};
+  const c = contactInfo(d.phone);
+  const meta = [d.rating_count ? `★ ${Number(d.rating_avg).toFixed(1)} (${d.rating_count})` : 'нові на платформі', (d.skills || []).join(', '), d.district && d.district + ' р-н'].filter(Boolean).join(' · ');
+  const copy = c.tel || c.tg || c.text || '';
+  show(`<section class="narrow wide-ish ct-done"><div class="tg-check"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg></div>
+    <h1>Контакт відкрито</h1>
+    <div class="card form ct-card"><div class="shift-head"><div><h3>${esc(d.name)}</h3><div class="muted small">${esc(meta)}</div></div>${pill(`Оплачено ${UNLOCK_PRICE} грн`, 'ok')}</div>
+      <div class="line"><span class="muted">${c.tg ? 'Telegram' : 'Телефон'}</span>${contactBtns(d.phone)}</div>
+      ${docsRow(d)}
+      <div class="actions"><button class="btn ghost sm" data-action="copy" data-text="${esc(copy)}">Скопіювати</button></div>
+      <p class="muted small">Домовтесь із виконавцем про час, ставку й оплату напряму. Quick Shift не бере участі в розрахунках і не є роботодавцем.</p>
+      <p class="muted small">Квитанція № ${esc(u.receipt || '—')}${u.method ? ' · ' + esc(PAY_METHODS[u.method] === 'картку' ? 'картка' : PAY_METHODS[u.method]) : ''}</p>
+    </div>
+    <div class="actions" style="justify-content:center"><a class="btn" href="#/venue">До моїх змін</a><a class="btn ghost" href="#/workers">До каталогу</a></div></section>`);
+}
+
+/* мої оплати (заклад) */
+let lastUnlocks = [];
+async function viewPayments(my) {
+  const [{ data, error }, rf] = await Promise.all([sb.from('contact_unlocks').select('*').order('created_at', { ascending: false }), sb.from('refund_requests').select('*')]);
+  if (error) throw error;
+  const list = data || [];
+  const refunds = Object.fromEntries((rf.data || []).map((r) => [r.unlock_id, r]));
+  const dir = list.length ? await loadDirectory([...new Set(list.map((x) => x.worker_id))]) : [];
+  if (my !== seq) return;
+  const byId = Object.fromEntries(dir.map((d) => [d.worker_id, d]));
+  lastUnlocks = list.map((x) => ({ ...x, name: byId[x.worker_id]?.name || 'Виконавець', skills: (byId[x.worker_id]?.skills || []).join(', ') }));
+  const month = new Date().toISOString().slice(0, 7);
+  const spent = list.filter((x) => x.created_at.startsWith(month)).reduce((t, x) => t + Number(x.amount), 0);
+  const last4v = list.find((x) => x.last4)?.last4 || profile.venue_last4;
+  const RF_ST = { pending: ['Повернення розглядається', 'warn'], approved: ['Кошти повернуто', 'ok'], rejected: ['У поверненні відмовлено', ''] };
+  const RF_REASON = { unreachable: 'Виконавець не відповідає', wrong_data: 'Дані в анкеті не відповідають дійсності', refused: 'Виконавець відмовився від співпраці', duplicate: 'Подвійне списання або технічна помилка', other: 'Інша причина' };
+  const rows = lastUnlocks.map((x) => {
+    const r = refunds[x.id];
+    const canRefund = !r && Date.now() - new Date(x.created_at).getTime() < 72 * 36e5;
+    const st = r ? pill(RF_ST[r.status][0], RF_ST[r.status][1]) : pill('Оплачено', 'ok');
+    const form = canRefund ? `<details class="rf"><summary>Запросити повернення</summary><form class="form" data-form="refund"><input type="hidden" name="unlock" value="${esc(x.id)}">
+        <label>Причина<select name="reason">${Object.entries(RF_REASON).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+        <label>Коментар (необов’язково)<textarea name="comment" rows="2" maxlength="500" placeholder="Що саме сталося: коли й скільки разів ви намагались зв’язатись"></textarea></label>
+        <p class="muted small">Заявку можна подати протягом 72 годин після оплати. <a href="#/refund" target="_blank">Умови повернення</a></p>
+        <button class="btn sm" type="submit">Надіслати заявку</button></form></details>` : '';
+    const note = r ? `<div class="muted small">${esc(RF_REASON[r.reason] || '')}${r.admin_note ? ' · ' + esc(r.admin_note) : ''}</div>` : '';
+    return `<div class="line pay-row"><div><strong>${esc(x.name)}${x.skills ? ' · ' + esc(x.skills) : ''}</strong>
+      <div class="muted small">${esc(dtf.format(new Date(x.created_at)))} · квитанція ${esc(x.receipt || '—')}</div>${note}</div>
+      <div class="actions"><strong>${money(x.amount)}</strong>${st}<a class="btn ghost sm" href="#/contact?w=${esc(x.worker_id)}">Контакт</a></div>${form}</div>`;
+  }).join('');
+  show(`<div class="page-head"><h1>Мої оплати</h1></div>
+    <div class="stats">
+      <div class="card"><div class="muted small">Відкрито контактів</div><div class="big">${list.length}</div></div>
+      <div class="card"><div class="muted small">Витрачено цього місяця</div><div class="big">${money(spent)}</div></div>
+      <div class="card"><div class="muted small">Спосіб оплати</div><div class="big">${last4v ? '•••• ' + esc(last4v) : '—'}</div><div class="muted small">Додається під час першої оплати карткою</div></div>
+    </div>
+    <div class="card ledger"><h3>Історія платежів</h3>${rows || '<p class="muted">Платежів ще немає. Відкрийте контакт виконавця в розділі «Виконавці» або у відгуках на вашу зміну.</p>'}
+      ${list.length ? `<div class="actions"><button class="btn ghost sm" data-action="exportPayments">Завантажити чеки</button></div>` : ''}</div>`);
+}
+
+/* ---------- views: worker ---------- */
+function shiftLine(s) {
+  const v = s.venues || {};
+  return `<div class="muted">${esc(when(s.starts_at, s.ends_at))}</div>
+    <div class="muted small">≈ ${esc(num(s.hourly_rate))} грн/год</div>
+    <div class="muted small">${esc([v.name, v.district && v.district + ' р-н', v.address].filter(Boolean).join(' · '))}</div>`;
+}
+
+async function viewFeed(my) {
+  const uid = session.user.id;
+  const [s, a] = await Promise.all([
+    sb.from('shifts').select('*, venues(name, venue_type, district, address)').eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at'),
+    sb.from('applications').select('shift_id, status').eq('worker_id', uid),
+  ]);
+  if (s.error) throw s.error;
+  if (my !== seq) return;
+  const applied = new Map((a.data || []).map((x) => [x.shift_id, x.status]));
+  const cards = (s.data || []).map((x) => `<article class="card shift">
+      <div class="shift-head"><div><h3>${esc(x.role)}</h3>${shiftLine(x)}</div>
+        <div class="actions">${pill(`місць: ${x.slots}`)}${applied.has(x.id)
+          ? pill(APP_STATUS[applied.get(x.id)] || 'Ви відгукнулись', 'ok')
+          : `<button class="btn sm" data-action="apply" data-id="${x.id}">Відгукнутись</button>`}</div></div>
+      ${x.notes ? `<p class="muted small">${esc(x.notes)}</p>` : ''}</article>`).join('');
+  show(`<div class="page-head"><h1>Відкриті зміни</h1><p class="muted">Львів. Відгукніться, і заклад побачить вашу анкету.</p></div>
+    <div class="card note">Заклад побачить ваше ім’я, рейтинг, навички й досвід. Телефон і Telegram відкриються, лише якщо заклад обере вас і відкриє контакт. Для вас це безкоштовно.</div>
+    <div class="list">${cards || '<div class="empty">Відкритих змін поки немає. Заходьте пізніше.</div>'}</div>`);
+}
+
+async function viewMy(my) {
+  const uid = session.user.id;
+  const [ap, rv, un] = await Promise.all([
+    sb.from('applications').select('*, shifts(*, venues(name, district, address, owner_id))').eq('worker_id', uid).order('created_at', { ascending: false }),
+    sb.from('reviews').select('shift_id, subject_id').eq('author_id', uid),
+    sb.rpc('my_views'),
+  ]);
+  if (ap.error) throw ap.error;
+  if (my !== seq) return;
+  const reviewed = new Set((rv.data || []).map((r) => `${r.shift_id}:${r.subject_id}`));
+  const opened = new Set((un.data || []).map((x) => x.venue_owner_id));
+  const cards = (ap.data || []).filter((a) => a.shifts).map((a) => {
+    const s = a.shifts;
+    const owner = s.venues?.owner_id;
+    const isOpen = opened.has(owner) && a.status !== 'withdrawn';
+    let actions = '';
+    if (a.status === 'pending' && !isPast(s.starts_at)) actions += `<button class="btn ghost sm" data-action="withdraw" data-id="${a.id}">Скасувати відгук</button>`;
+    if (owner && isOpen && isPast(s.ends_at) && !reviewed.has(`${s.id}:${owner}`)) actions += reviewBox(s.id, owner, 'Оцінити заклад');
+    const st = isOpen ? pill('Заклад відкрив ваш контакт', 'ok') : pill(APP_STATUS[a.status] || a.status, a.status === 'withdrawn' || a.status === 'rejected' ? '' : 'warn');
+    return `<article class="card shift"><div class="shift-head"><div><h3>${esc(s.role)}</h3>${shiftLine(s)}</div>
+      <div class="actions">${st}${actions}</div></div>
+      ${isOpen ? '<div class="card note">Заклад побачив ваш номер і напише вам або зателефонує. Умови й оплату ви узгоджуєте напряму.</div>' : ''}</article>`;
+  }).join('');
+  show(`<div class="page-head"><h1>Мої відгуки</h1></div>
+    <div class="list">${cards || '<div class="empty">Ви ще не відгукувались. <a href="#/shifts">Подивитись відкриті зміни</a></div>'}</div>`);
+}
+
+async function viewProfile(my) {
+  const uid = session.user.id;
+  const [{ data: d, error }, docsRes] = await Promise.all([
+    sb.from('worker_details').select('*').eq('worker_id', uid).maybeSingle(),
+    sb.from('documents').select('*').eq('owner_id', uid).order('created_at', { ascending: false }),
+  ]);
+  if (error) throw error;
+  if (my !== seq) return;
+  const w = d || {};
+  const docs = docsRes.data || [];
+  const docRows = docs.map((x) => `<div class="doc"><div><strong>${esc(DOC_KINDS[x.kind] || x.kind)}</strong><div class="muted small">${esc(x.file_name)}${x.source === 'diia' ? ' · отримано з Дії' : ''}</div></div>
+    <div class="actions">${pill(...DOC_STATUS[x.status])}<button type="button" class="btn ghost sm" data-action="opendoc" data-path="${esc(x.file_path)}">Відкрити</button><button type="button" class="btn ghost sm" data-action="deldoc" data-id="${x.id}" data-path="${esc(x.file_path)}">Видалити</button></div></div>`).join('');
+  const docsHtml = `<div class="docs"><h3>Документи</h3><p class="muted small">Заклади бачать, що документи підтягнуті, але відкрити файли зможуть лише після того, як відкриють ваш контакт.</p>
+    ${diiaBtn('Підтягнути документи з')}
+    ${docRows || ''}
+    <form class="dropzone" data-form="doc"><select name="kind">${Object.entries(DOC_KINDS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+      <label class="filepick"><span>+ Завантажити документ</span><small>PDF, JPG або PNG, до 10 МБ</small><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
+      <button class="btn ghost sm" type="submit">Надіслати</button></form></div>`;
+  show(`<section class="narrow"><h1>Профіль</h1>
+    <div class="card"><div class="actions">${pill(w.verified ? 'Перевірений' : 'Ще не перевірений', w.verified ? 'ok' : 'warn')}${w.rating_count ? pill(`★ ${Number(w.rating_avg).toFixed(1)} (${w.rating_count})`) : ''}${w.no_shows ? pill(`невиходів: ${w.no_shows}`, 'bad') : ''}<a class="btn ghost sm" href="#/views">Хто бачив мою анкету</a></div></div>
+    <form class="card form" data-form="profile">
+      <label>Ім’я<input name="full_name" required value="${esc(profile.full_name)}"></label>
+      <label>Телефон або Telegram<input name="phone" required value="${esc(profile.phone)}"><span class="muted small" style="font-weight:400">Приховано. Заклад побачить контакт лише після того, як відкриє його за ${UNLOCK_PRICE} ₴.</span></label>
+      <label>Район<select name="district"><option value="">Не вказано</option>${options(DISTRICTS, w.district)}</select></label>
+      <label>Що вмієте (через кому)<input name="skills" value="${esc((w.skills || []).join(', '))}" placeholder="бариста, офіціант, кухар"></label>
+      <label>Досвід<textarea name="experience" maxlength="1000" placeholder="Де працювали і скільки">${esc(w.experience)}</textarea></label>
+      <label class="switch"><input type="checkbox" name="show_profile" ${w.show_profile === false ? '' : 'checked'}><span><strong>Показувати анкету закладам</strong><small>Ім’я, рейтинг, навички й досвід. Без контактів.</small></span></label>
+      <button class="btn" type="submit">Зберегти</button>
+    </form>
+    <div class="card">${docsHtml}</div></section>`);
+}
+
+async function viewViews(my) {
+  const { data, error } = await sb.rpc('my_views');
+  if (error) throw error;
+  if (my !== seq) return;
+  const list = data || [];
+  const df = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' });
+  const rows = list.map((x) => `<div class="line"><div><strong>${esc(x.venue_name || 'Заклад')}</strong><div class="muted small">${esc([x.district && x.district + ' р-н', x.venue_type && x.venue_type.toLowerCase()].filter(Boolean).join(' · '))}</div><div class="muted small">${esc(df.format(new Date(x.created_at)))}</div></div>${pill('Відкрили контакт', 'ok')}</div>`).join('');
+  show(`<div class="page-head"><h1>Хто бачив мою анкету</h1></div>
+    <div class="stats">
+      <div class="card"><div class="muted small">Відкрили контакт</div><div class="big">${list.length}</div></div>
+      <div class="card"><div class="muted small">Вартість для вас</div><div class="big">0 грн</div></div>
+    </div>
+    <div class="card ledger"><h3>Заклади</h3>${rows || '<p class="muted">Поки ніхто не відкривав ваш контакт. Заповніть профіль і документи, і відгукуйтесь на зміни.</p>'}</div>
+    <div class="card note"><span class="muted">Виконавці користуються Quick Shift безкоштовно. Ваш телефон бачить лише заклад, який відкрив контакт.</span></div>`);
+}
+
+const BOT = 'Quickshift_bot';
+const TG_VENUE = ['Новий відгук на вашу зміну', 'Виконавець скасував відгук', 'Підтвердження: контакт відкрито, оплата 80 грн', 'Новий відгук про ваш заклад'];
+const TG_WORKER = ['Заклад відкрив ваш контакт і може вам написати', 'Нагадування за 2 години до зміни', 'Зміну скасовано закладом', 'Новий відгук про вас і перевірка документів'];
+async function viewNotify(my) {
+  const { data, error } = await sb.rpc('my_telegram_link');
+  if (error) throw error;
+  if (my !== seq) return;
+  if (data.linked && tgWaiting) { tgWaiting = false; return tgSuccess(); }
+  tgWaiting = !data.linked;
+  const url = `https://t.me/${BOT}?start=${encodeURIComponent(data.code)}`;
+  const { data: items } = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
+  if (my !== seq) return;
+  const nf = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
+  const feed = (items || []).length
+    ? (items).map((n) => `<${n.link ? `a href="${esc(n.link)}"` : 'div'} class="note${n.read_at ? '' : ' new'}"><div>${esc(n.text)}</div><span class="muted small">${nf.format(new Date(n.created_at))}</span></${n.link ? 'a' : 'div'}>`).join('')
+    : `<p class="muted">Поки що нічого. Тут з’являтиметься все важливе: відгуки, оплати, нагадування про зміни.</p>`;
+  if ((items || []).some((n) => !n.read_at)) { await sb.rpc('mark_notifications_read'); unread = 0; renderNav(); }
+  show(`<section class="narrow"><h1>Сповіщення</h1>
+    <div class="notes">${feed}</div>
+    <h2 class="t-notify" style="margin:18px 0 0;font-size:22px">Отримувати в Telegram</h2>
+    <div class="card form">
+      <p>${data.linked ? `${pill('Підключено', 'ok')} Усе важливе приходитиме вам у Telegram.` : 'Підключіть бота, щоб одразу дізнаватись про важливе:'}</p>
+      <ul class="tg-list">${(profile.role === 'venue' ? TG_VENUE : TG_WORKER).map((t) => `<li>${t}</li>`).join('')}</ul>
+      ${data.linked
+        ? `<button class="btn ghost" data-action="tgoff">Відключити</button>`
+        : `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Підключити Telegram</a><p class="muted small">Відкриється чат із ботом, натисніть «Start». Потім поверніться сюди, ми самі помітимо підключення.</p><button class="btn ghost sm" data-action="tgcheck">Я підключив(ла)</button>`}
+    </div></section>`);
+  if (!data.linked) pollTelegram(my);
+}
+
+function pollTelegram(my) {
+  clearInterval(tgPoll);
+  const tick = async () => {
+    if (my !== seq || !location.hash.startsWith('#/notify')) return clearInterval(tgPoll);
+    const { data } = await sb.rpc('my_telegram_link');
+    if (my !== seq) return;
+    if (data?.linked) { clearInterval(tgPoll); tgWaiting = false; tgSuccess(); }
+  };
+  tgPoll = setInterval(tick, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); }, { once: true });
+}
+
+function tgSuccess() {
+  const back = prevHash || (profile?.role === 'venue' ? '#/venue' : '#/shifts');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  show(`<section class="narrow tg-done"><div class="tg-check"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg></div>
+    <h1>Telegram підключено</h1><p class="muted">Тепер сповіщення приходитимуть у чат. Повертаємо вас назад…</p></section>`);
+  setTimeout(() => { if (location.hash.startsWith('#/notify')) location.hash = back; }, calm ? 900 : 2100);
+}
+
+/* ---------- actions & forms ---------- */
+async function setApp(id, status, ok) {
+  const { error } = await sb.from('applications').update({ status }).eq('id', id);
+  if (error) throw error;
+  toast(ok);
+  await route();
+}
+
+let payTarget = '#/venue';
+const actions = {
+  diia: () => toast('Вхід та документи через Дію з’являться найближчим часом.'),
+  exportPayments: () => {
+    const head = ['Дата', 'Виконавець', 'Навички', 'Сума', 'Квитанція'];
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = lastUnlocks.map((x) => [new Date(x.created_at).toLocaleString('uk-UA'), x.name, x.skills, x.amount, x.receipt]);
+    const csv = '﻿' + [head, ...rows].map((r) => r.map(q).join(';')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'quick-shift-payments.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  },
+  opendoc: async ({ path }) => {
+    const { data, error } = await sb.storage.from('documents').createSignedUrl(path, 60);
+    if (error) throw error;
+    window.open(data.signedUrl, '_blank', 'noopener');
+  },
+  deldoc: async ({ id, path }) => {
+    const r = await sb.storage.from('documents').remove([path]);
+    if (r.error) throw r.error;
+    const { error } = await sb.from('documents').delete().eq('id', id);
+    if (error) throw error;
+    toast('Документ видалено');
+    await route();
+  },
+  go({ to }) {
+    const el = document.getElementById(to);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    else pendingScroll = to;
+  },
+  copy: async ({ text }) => {
+    try { await navigator.clipboard.writeText(text); toast('Скопійовано'); } catch { toast('Не вдалося скопіювати', true); }
+  },
+  wfilter: ({ k, v }) => { wf[k] = k === 'verified' ? v === '1' : v; drawWorkers(); },
+  reload: () => route(),
+  paydone: () => { clearTimeout(payTimer); closePaySheet(); location.hash = payTarget; },
+  tgcheck: async () => {
+    const { data, error } = await sb.rpc('my_telegram_link');
+    if (error) throw error;
+    if (data.linked) { clearInterval(tgPoll); tgWaiting = false; tgSuccess(); return; }
+    toast('Поки не бачимо підключення. У чаті з ботом натисніть «Start» і повторіть.', true);
+  },
+  tgoff: async () => { const { error } = await sb.rpc('unlink_telegram'); if (error) throw error; toast('Сповіщення вимкнено'); await route(); },
+  logout: async () => { await sb.auth.signOut(); location.hash = '#/'; },
+  apply: async ({ id }) => {
+    const { error } = await sb.from('applications').insert({ shift_id: id, worker_id: session.user.id });
+    if (error) throw error;
+    toast('Відгук надіслано. Заклад його побачить.');
+    await route();
+  },
+  withdraw: ({ id }) => setApp(id, 'withdrawn', 'Відгук скасовано'),
+  refundDecide: async ({ id, st }, el) => {
+    const note = el.closest('.card').querySelector('.rn')?.value || null;
+    const { error } = await sb.rpc('admin_resolve_refund', { p_id: id, p_status: st, p_note: note });
+    if (error) throw error;
+    toast(st === 'approved' ? 'Повернення схвалено. Тепер поверніть кошти в банку.' : 'Заявку відхилено');
+    await route();
+  },
+  docDecide: async ({ id, st }) => {
+    const { error } = await sb.rpc('admin_set_document_status', { p_doc: id, p_status: st });
+    if (error) throw error;
+    toast('Статус документа оновлено');
+    await route();
+  },
+  closeShift: async ({ id }) => {
+    const { error } = await sb.from('shifts').update({ status: 'filled' }).eq('id', id);
+    if (error) throw error;
+    toast('Зміну закрито');
+    await route();
+  },
+  review: async ({ shift, subject }, el) => {
+    const rating = Number(el.closest('.review').querySelector('select').value);
+    const comment = el.closest('.review').querySelector('.rc')?.value.trim() || null;
+    const { error } = await sb.from('reviews').insert({ shift_id: shift, author_id: session.user.id, subject_id: subject, rating, comment });
+    if (error) throw error;
+    toast('Дякуємо за оцінку');
+    await route();
+  },
+};
+
+const forms = {
+  async login(fd) {
+    const { error } = await sb.auth.signInWithPassword({ email: fd.email.trim(), password: fd.password });
+    if (error) throw error;
+    location.hash = '#/';
+  },
+  async signup(fd) {
+    if (fd.agree !== 'on') throw new Error('Підтвердьте вік і згоду з умовами та політикою конфіденційності.');
+    if (fd.password.length < 8) throw new Error('Пароль має містити щонайменше 8 символів.');
+    const { data, error } = await sb.auth.signUp({
+      email: fd.email.trim(),
+      password: fd.password,
+      options: { data: { role: fd.role, full_name: fd.full_name.trim(), phone: fd.phone.trim() } },
+    });
+    if (error) throw error;
+    if (!data.session) message('Підтвердіть пошту', `Ми надіслали лист на ${fd.email.trim()}. Перейдіть за посиланням у ньому, а потім увійдіть.`);
+    else location.hash = '#/';
+  },
+  async venue(fd) {
+    const { error } = await sb.from('venues').insert({ owner_id: session.user.id, name: fd.name.trim(), venue_type: fd.venue_type, district: fd.district, address: fd.address.trim() });
+    if (error) throw error;
+    toast('Заклад збережено');
+    await route();
+  },
+  async shift(fd) {
+    const starts = new Date(`${fd.date}T${fd.start}`);
+    let ends = new Date(`${fd.date}T${fd.end}`);
+    if (ends <= starts) ends = new Date(ends.getTime() + 864e5);
+    if (starts <= new Date()) throw new Error('Початок зміни має бути в майбутньому.');
+    const { error } = await sb.from('shifts').insert({
+      venue_id: fd.venue_id, role: fd.role, starts_at: starts.toISOString(), ends_at: ends.toISOString(),
+      hourly_rate: Number(fd.rate), slots: Number(fd.slots), notes: fd.notes?.trim() || null,
+    });
+    if (error) throw error;
+    toast('Зміну опубліковано');
+    await route();
+  },
+  async unlock(fd) {
+    if (fd.terms !== 'on') throw new Error('Підтвердьте згоду з умовами договору.');
+    let l4 = null;
+    if (fd.method === 'card') {
+      l4 = last4(fd.card);
+      if (!l4) throw new Error('Перевірте номер картки.');
+      const m = /^(\d{2})\/(\d{2})$/.exec(fd.exp || '');
+      if (!m || +m[1] < 1 || +m[1] > 12 || new Date(2000 + +m[2], +m[1], 1) <= new Date()) throw new Error('Перевірте термін дії картки.');
+      if (!/^\d{3,4}$/.test(fd.cvv || '')) throw new Error('Перевірте CVV.');
+    }
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const label = PAY_METHODS[fd.method] || 'картку';
+    openPaySheet(`<div class="ring" aria-hidden="true"></div><h2>Підтверджуємо оплату</h2><p class="muted">${esc(fd.method === 'card' ? 'Перевіряємо картку' : 'Підтвердіть платіж у ' + label)}</p>
+      <ul class="steps"><li>Захищене з’єднання</li><li>Перевірка платежу</li><li>Відкриваємо контакт</li></ul><p class="muted small">Тестовий режим · гроші не списуються</p>`);
+    const [res] = await Promise.all([
+      sb.rpc('unlock_contact', { p_worker: fd.w, p_method: fd.method, p_last4: l4, p_shift: fd.s || null }),
+      wait(calm ? 300 : 2300),
+    ]);
+    if (res.error) { closePaySheet(); throw res.error; }
+    profile = { ...profile, venue_last4: l4 || profile.venue_last4 };
+    payTarget = `#/contact?w=${fd.w}`;
+    openPaySheet(`<div class="tg-check big"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg></div>
+      <h2 class="rise">Контакт відкрито</h2><div class="amount rise">${money(UNLOCK_PRICE)}</div>
+      <p class="muted rise">Телефон і Telegram виконавця вже на екрані.<br>Квитанція № ${esc(res.data?.receipt || '')} · ${esc(fd.method === 'card' ? 'картка' : label)}</p>
+      <button class="btn rise" type="button" data-action="paydone">Переглянути контакт</button>`);
+    clearTimeout(payTimer);
+    payTimer = setTimeout(() => actions.paydone(), calm ? 1500 : 3600);
+  },
+  async refund(fd) {
+    const { error } = await sb.rpc('request_refund', { p_unlock: fd.unlock, p_reason: fd.reason, p_comment: fd.comment || null });
+    if (error) throw error;
+    toast('Заявку прийнято. Відповімо протягом 3 робочих днів.');
+    await route();
+  },
+  async doc(fd) {
+    const f = fd.file;
+    if (!f || !f.size) throw new Error('Оберіть файл.');
+    if (f.size > 10 * 1024 * 1024) throw new Error('Файл більший за 10 МБ.');
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(f.type)) throw new Error('Дозволені файли: PDF, JPG або PNG.');
+    const ext = f.type === 'application/pdf' ? 'pdf' : f.type === 'image/png' ? 'png' : 'jpg';
+    const path = `${session.user.id}/${crypto.randomUUID()}.${ext}`;
+    const up = await sb.storage.from('documents').upload(path, f, { contentType: f.type });
+    if (up.error) throw up.error;
+    const { error } = await sb.from('documents').insert({ kind: fd.kind, file_name: f.name.slice(0, 120), file_path: path });
+    if (error) { await sb.storage.from('documents').remove([path]); throw error; }
+    toast('Документ завантажено. Ми його перевіримо.');
+    await route();
+  },
+  async profile(fd) {
+    const uid = session.user.id;
+    const a = await sb.from('profiles').update({ full_name: fd.full_name.trim(), phone: fd.phone.trim() }).eq('id', uid);
+    if (a.error) throw a.error;
+    const skills = fd.skills.split(',').map((x) => x.trim()).filter(Boolean);
+    const b = await sb.from('worker_details').update({ skills, experience: fd.experience.trim() || null, district: fd.district || null, show_profile: fd.show_profile === 'on' }).eq('worker_id', uid);
+    if (b.error) throw b.error;
+    profile = { ...profile, full_name: fd.full_name.trim(), phone: fd.phone.trim() };
+    renderNav();
+    toast('Профіль збережено');
+  },
+};
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const fn = actions[el.dataset.action];
+  if (!fn) return;
+  el.disabled = true;
+  try { await fn(el.dataset, el); } catch (err) { toast(human(err), true); } finally { el.disabled = false; }
+});
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.matches?.('.cardfields input[name="card"]')) t.value = t.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})/g, '$1 ').trim();
+  if (t.matches?.('.cardfields input[name="exp"]')) { const d = t.value.replace(/\D/g, '').slice(0, 4); t.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; }
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.matches?.('[data-filter]')) { wf[t.dataset.filter] = t.value; drawWorkers(); }
+});
+
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest('form[data-form]');
+  if (!f) return;
+  e.preventDefault();
+  const btn = f.querySelector('[type="submit"]');
+  if (btn) btn.disabled = true;
+  try { await forms[f.dataset.form](Object.fromEntries(new FormData(f))); } catch (err) { toast(human(err), true); } finally { if (btn) btn.disabled = false; }
+});
+
+window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
+
+sb.auth.onAuthStateChange((event, s) => {
+  if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') { session = s; return; }
+  const sameUser = s?.user?.id && s.user.id === session?.user?.id;
+  session = s;
+  if (event === 'SIGNED_IN' && sameUser) return;
+  if (!s) profile = null;
+  setTimeout(route, 0);
+});
+
