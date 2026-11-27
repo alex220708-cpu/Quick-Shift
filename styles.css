@@ -392,3 +392,14 @@ select.fchip { appearance: auto; padding-right: 10px; }
 .foot span a{white-space:nowrap}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
 .chips .fchip{text-decoration:none}
+
+/* ---------- перемикач доступності виконавця ---------- */
+.avail { display: flex; align-items: center; justify-content: space-between; gap: 16px; border: 1.5px solid var(--line); }
+.avail > div:first-child { display: grid; gap: 4px; }
+.avail.on { background: #F1FAEF; border-color: #BFE3B8; }
+.avail.off { background: #fff; }
+.tgl { position: relative; flex: none; width: 56px; height: 32px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: #D9CFC6; transition: background 180ms ease; }
+.tgl i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(42, 26, 16, .25); transition: transform 180ms var(--ease); }
+.avail.on .tgl { background: #3FA34D; }
+.avail.on .tgl i { transform: translateX(24px); }
+.tgl:disabled { opacity: .6; }

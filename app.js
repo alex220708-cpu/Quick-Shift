@@ -820,11 +820,17 @@ function shiftLine(s) {
     <div class="muted small">${esc([v.name, v.district && v.district + ' р-н', v.address].filter(Boolean).join(' · '))}</div>`;
 }
 
+const availCard = (on) => `<div class="card avail ${on ? 'on' : 'off'}">
+    <div><strong>${on ? 'Я шукаю підробіток' : 'Анкета прихована'}</strong>
+    <span class="muted small">${on ? 'Заклади бачать вашу анкету (без контактів) і можуть запропонувати зміну.' : 'Заклади не бачать вашу анкету в списку. Ви можете відгукуватись на зміни.'}</span></div>
+    <button type="button" class="tgl" role="switch" aria-checked="${on}" aria-label="Показувати анкету закладам" data-action="avail" data-on="${on}"><i></i></button></div>`;
+
 async function viewFeed(my) {
   const uid = session.user.id;
-  const [s, a] = await Promise.all([
+  const [s, a, wd] = await Promise.all([
     sb.from('shifts').select('*, venues(name, venue_type, district, address)').eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at'),
     sb.from('applications').select('shift_id, status').eq('worker_id', uid),
+    sb.from('worker_details').select('show_profile').eq('worker_id', uid).maybeSingle(),
   ]);
   if (s.error) throw s.error;
   if (my !== seq) return;
@@ -836,6 +842,7 @@ async function viewFeed(my) {
           : `<button class="btn sm" data-action="apply" data-id="${x.id}">Відгукнутись</button>`}</div></div>
       ${x.notes ? `<p class="muted small">${esc(x.notes)}</p>` : ''}</article>`).join('');
   show(`<div class="page-head"><h1>Відкриті зміни</h1><p class="muted">Львів. Відгукніться, і заклад побачить вашу анкету.</p></div>
+    ${availCard(wd.data?.show_profile !== false)}
     <div class="card note">Заклад побачить ваше ім’я, рейтинг, навички й досвід. Телефон і Telegram відкриються, лише якщо заклад обере вас і відкриє контакт. Для вас це безкоштовно.</div>
     <div class="list">${cards || '<div class="empty">Відкритих змін поки немає. Заходьте пізніше.</div>'}</div>`);
 }
@@ -886,6 +893,7 @@ async function viewProfile(my) {
       <label class="filepick"><span>+ Завантажити документ</span><small>PDF, JPG або PNG, до 10 МБ</small><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
       <button class="btn ghost sm" type="submit">Надіслати</button></form></div>`;
   show(`<section class="narrow"><h1>Профіль</h1>
+    ${availCard(w.show_profile !== false)}
     <div class="card"><div class="actions">${pill(w.verified ? 'Перевірений' : 'Ще не перевірений', w.verified ? 'ok' : 'warn')}${w.rating_count ? pill(`★ ${Number(w.rating_avg).toFixed(1)} (${w.rating_count})`) : ''}${w.no_shows ? pill(`невиходів: ${w.no_shows}`, 'bad') : ''}<a class="btn ghost sm" href="#/views">Хто бачив мою анкету</a></div></div>
     <form class="card form" data-form="profile">
       <label>Ім’я<input name="full_name" required value="${esc(profile.full_name)}"></label>
@@ -893,7 +901,6 @@ async function viewProfile(my) {
       <label>Район<select name="district"><option value="">Не вказано</option>${options(DISTRICTS, w.district)}</select></label>
       <label>Що вмієте (через кому)<input name="skills" value="${esc((w.skills || []).join(', '))}" placeholder="бариста, офіціант, кухар"></label>
       <label>Досвід<textarea name="experience" maxlength="1000" placeholder="Де працювали і скільки">${esc(w.experience)}</textarea></label>
-      <label class="switch"><input type="checkbox" name="show_profile" ${w.show_profile === false ? '' : 'checked'}><span><strong>Показувати анкету закладам</strong><small>Ім’я, рейтинг, навички й досвід. Без контактів.</small></span></label>
       <button class="btn" type="submit">Зберегти</button>
     </form>
     <div class="card">${docsHtml}</div></section>`);
@@ -975,6 +982,16 @@ async function setApp(id, status, ok) {
 
 let payTarget = '#/venue';
 const actions = {
+  avail: async (d, el) => {
+    const turnOn = d.on !== 'true';
+    const { error } = await sb.from('worker_details').update({ show_profile: turnOn }).eq('worker_id', session.user.id);
+    if (error) throw error;
+    const card = el.closest('.avail');
+    const tmp = document.createElement('div');
+    tmp.innerHTML = availCard(turnOn);
+    card.replaceWith(tmp.firstElementChild);
+    toast(turnOn ? 'Анкету видно закладам' : 'Анкету приховано');
+  },
   diia: () => toast('Вхід та документи через Дію з’являться найближчим часом.'),
   exportPayments: () => {
     const head = ['Дата', 'Виконавець', 'Навички', 'Сума', 'Квитанція'];
@@ -1165,7 +1182,7 @@ const forms = {
     const a = await sb.from('profiles').update({ full_name: fd.full_name.trim(), phone: fd.phone.trim() }).eq('id', uid);
     if (a.error) throw a.error;
     const skills = fd.skills.split(',').map((x) => x.trim()).filter(Boolean);
-    const b = await sb.from('worker_details').update({ skills, experience: fd.experience.trim() || null, district: fd.district || null, show_profile: fd.show_profile === 'on' }).eq('worker_id', uid);
+    const b = await sb.from('worker_details').update({ skills, experience: fd.experience.trim() || null, district: fd.district || null }).eq('worker_id', uid);
     if (b.error) throw b.error;
     profile = { ...profile, full_name: fd.full_name.trim(), phone: fd.phone.trim() };
     renderNav();
