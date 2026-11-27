@@ -133,14 +133,15 @@ async function loadProfile() {
 }
 
 const BASE_TITLE = 'Quick Shift: підробіток у кав’ярнях і ресторанах Львова. Зміни для HoReCa';
-const PAGE_TITLES = { how: 'Як це працює | Quick Shift', terms: 'Умови користування | Quick Shift', refund: 'Повернення коштів | Quick Shift', privacy: 'Політика конфіденційності | Quick Shift', login: 'Вхід | Quick Shift', signup: 'Реєстрація | Quick Shift' };
+const PAGE_TITLES = { how: 'Як це працює | Quick Shift', terms: 'Умови користування | Quick Shift', refund: 'Повернення коштів | Quick Shift', privacy: 'Політика конфіденційності | Quick Shift', login: 'Вхід | Quick Shift', forgot: 'Відновлення пароля | Quick Shift', signup: 'Реєстрація | Quick Shift' };
 function setSeo(path) {
   document.title = session ? 'Quick Shift' : PAGE_TITLES[path] || BASE_TITLE;
   const c = document.getElementById('canon');
   if (c && location.protocol.startsWith('http')) c.href = location.origin + '/';
   let r = document.querySelector('meta[name=robots]');
-  if (r) r.content = session || path === 'login' || path === 'signup' ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
+  if (r) r.content = session || path === 'login' || path === 'signup' || path === 'forgot' ? 'noindex, nofollow' : 'index, follow, max-image-preview:large';
 }
+let recovery = false;   // користувач прийшов за посиланням «відновити пароль»
 async function route() {
   const my = ++seq;
   document.body.dataset.page = '';
@@ -152,6 +153,8 @@ async function route() {
   const params = new URLSearchParams(qs || '');
   setSeo(path);
   try {
+    if (recovery) { renderNav(); return viewReset(); }
+    if (path === 'forgot' && !session) { renderNav(); return viewForgot(); }
     if (path === 'privacy') { renderNav(); return viewPrivacy(); }
     if (path === 'terms') { renderNav(); return viewTerms(); }
     if (path === 'refund') { renderNav(); return viewRefund(); }
@@ -521,8 +524,33 @@ function viewAuth(mode, params) {
       <label>Пароль<input type="password" name="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
       ${signup ? '<p class="muted small">Виконавець: ваш телефон або Telegram прихований, його бачить лише заклад, який відкрив контакт.</p><label class="terms"><input type="checkbox" name="agree"><span>Мені є 18 років. Погоджуюсь з <a href="#/terms" target="_blank">умовами користування</a> і <a href="#/privacy" target="_blank">політикою конфіденційності</a>.</span></label>' : ''}
       <button class="btn" type="submit">${signup ? 'Створити акаунт' : 'Увійти'}</button>
+      ${signup ? '' : '<p class="muted small" style="margin:0"><a href="#/forgot">Забули пароль?</a></p>'}
     </form>
     <p class="muted">${signup ? 'Вже є акаунт? <a href="#/login">Увійти</a>' : 'Ще немає акаунта? <a href="#/signup">Зареєструватись</a>'}</p>
+  </section>`);
+}
+
+function viewForgot() {
+  show(`
+  <section class="narrow">
+    <h1>Відновлення пароля</h1>
+    <p class="muted">Введіть пошту, з якою реєstрувались. Ми надішлемо посилання, за яким можна задати новий пароль.</p>
+    <form class="card form" data-form="forgot">
+      <label>Пошта<input type="email" name="email" required autocomplete="email"></label>
+      <button class="btn" type="submit">Надіслати посилання</button>
+    </form>
+    <p class="muted"><a href="#/login">Повернутись до входу</a></p>
+  </section>`.replace('реєstрувались','реєструвались'));
+}
+function viewReset() {
+  show(`
+  <section class="narrow">
+    <h1>Новий пароль</h1>
+    <form class="card form" data-form="reset">
+      <label>Новий пароль<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+      <label>Повторіть пароль<input type="password" name="password2" required minlength="8" autocomplete="new-password"></label>
+      <button class="btn" type="submit">Зберегти пароль</button>
+    </form>
   </section>`);
 }
 
@@ -1033,6 +1061,22 @@ const forms = {
     if (error) throw error;
     location.hash = '#/';
   },
+  async forgot(fd) {
+    const email = fd.email.trim();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' });
+    if (error) throw error;
+    message('Перевірте пошту', `Якщо акаунт із поштою ${email} існує, ми надіслали лист із посиланням для нового пароля. Якщо листа немає, перевірте «Спам» і зачекайте кілька хвилин.`);
+  },
+  async reset(fd) {
+    if (fd.password.length < 8) throw new Error('Пароль має містити щонайменше 8 символів.');
+    if (fd.password !== fd.password2) throw new Error('Паролі не збігаються.');
+    const { error } = await sb.auth.updateUser({ password: fd.password });
+    if (error) throw error;
+    recovery = false;
+    toast('Пароль змінено');
+    location.hash = '#/';
+    await route();
+  },
   async signup(fd) {
     if (fd.agree !== 'on') throw new Error('Підтвердьте вік і згоду з умовами та політикою конфіденційності.');
     if (fd.password.length < 8) throw new Error('Пароль має містити щонайменше 8 символів.');
@@ -1161,6 +1205,7 @@ document.addEventListener('submit', async (e) => {
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
 
 sb.auth.onAuthStateChange((event, s) => {
+  if (event === 'PASSWORD_RECOVERY') { recovery = true; session = s; setTimeout(route, 0); return; }
   if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') { session = s; return; }
   const sameUser = s?.user?.id && s.user.id === session?.user?.id;
   session = s;
