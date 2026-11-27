@@ -159,6 +159,11 @@ async function route() {
     if (path === 'privacy') { renderNav(); return viewPrivacy(); }
     if (path === 'terms') { renderNav(); return viewTerms(); }
     if (path === 'refund') { renderNav(); return viewRefund(); }
+    if (path === 'home') {
+      renderNav(); document.body.dataset.page = 'landing'; viewLanding();
+      if (pendingScroll) { const id = pendingScroll; pendingScroll = null; setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); }
+      return;
+    }
     if (path === 'how') { renderNav(); document.body.dataset.page = 'landing'; return viewHow(); }
     if (!session) {
       renderNav();
@@ -385,6 +390,8 @@ function viewRefund() {
 
 /* ---------- views: public ---------- */
 function viewLanding() {
+  const inn = !!session;
+  const dash = '<a class="btn lg" href="#/">Мій кабінет</a>';
   show(`
   <section class="l-hero">
     <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · підробіток за потреби</div>
@@ -394,8 +401,7 @@ function viewLanding() {
     </h1>
     <p class="l-sub l-in d2">Людина на зміну за кілька хвилин. Домовляйтесь напряму, без посередників.</p>
     <div class="l-cta l-in d3">
-      <a class="btn lg" href="#/signup?role=venue">Я заклад</a>
-      <a class="btn lg white" href="#/signup?role=worker">Шукаю зміну</a>
+      ${inn ? dash : '<a class="btn lg" href="#/signup?role=venue">Я заклад</a><a class="btn lg white" href="#/signup?role=worker">Шукаю зміну</a>'}
     </div>
     <div class="l-float w f1" aria-hidden="true"><b>Бариста</b><small>Центр · 18:00</small><strong>900 ₴</strong></div>
     <div class="l-float o f2" aria-hidden="true"><b>Кухар</b><small>Личаків · 12:00</small><strong>1 100 ₴</strong></div>
@@ -419,13 +425,13 @@ function viewLanding() {
       <div class="l-eyebrow">Для закладів</div>
       <h3>Не вистачає людей на вечір?</h3>
       <p>Опублікуйте зміну або перегляньте анкети. Контакт виконавця відкривається за ${UNLOCK_PRICE} ₴.</p>
-      <a class="btn" href="#/signup?role=venue">Створити зміну</a>
+      ${inn ? '<a class="btn" href="#/">Мій кабінет</a>' : '<a class="btn" href="#/signup?role=venue">Створити зміну</a>'}
     </div>
     <div id="worker" class="l-box orange rv s2">
       <div class="l-eyebrow">Для виконавців</div>
       <h3>Хочете підробіток сьогодні?</h3>
       <p>Обирайте зміни поруч і відгукуйтесь в один клік. Для виконавців це безкоштовно.</p>
-      <a class="btn white" href="#/signup?role=worker">Знайти зміну</a>
+      ${inn ? '<a class="btn white" href="#/">Мій кабінет</a>' : '<a class="btn white" href="#/signup?role=worker">Знайти зміну</a>'}
     </div>
   </section>
 
@@ -439,7 +445,7 @@ function viewLanding() {
   <section class="l-wrap" style="padding-bottom:72px">
     <div class="l-final rv">
       <h2>Зміна швидко. <span>Сьогодні.</span></h2>
-      <a class="btn brand lg" href="#/signup">Зареєструватись</a>
+      ${inn ? '<a class="btn brand lg" href="#/">Мій кабінет</a>' : '<a class="btn brand lg" href="#/signup">Зареєструватись</a>'}
     </div>
   </section>`);
 }
