@@ -1039,10 +1039,14 @@ const forms = {
     const { data, error } = await sb.auth.signUp({
       email: fd.email.trim(),
       password: fd.password,
-      options: { data: { role: fd.role, full_name: fd.full_name.trim(), phone: fd.phone.trim() } },
+      options: { emailRedirectTo: location.origin + '/', data: { role: fd.role, full_name: fd.full_name.trim(), phone: fd.phone.trim() } },
     });
     if (error) throw error;
-    if (!data.session) message('Підтвердіть пошту', `Ми надіслали лист на ${fd.email.trim()}. Перейдіть за посиланням у ньому, а потім увійдіть.`);
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      // Supabase не надсилає лист, якщо пошта вже підтверджена, і мовчки «успішно» відповідає
+      throw new Error('Ця пошта вже зареєстрована. Натисніть «Вхід» і введіть пароль.');
+    }
+    if (!data.session) message('Підтвердіть пошту', `Ми надіслали лист на ${fd.email.trim()}. Перейдіть за посиланням у ньому, а потім увійдіть. Якщо листа немає, перевірте «Спам» і «Промоакції» та зачекайте кілька хвилин.`);
     else location.hash = '#/';
   },
   async venue(fd) {
