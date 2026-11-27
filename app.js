@@ -35,6 +35,7 @@ const options = (list, sel) => list.map((x) => `<option ${x === sel ? 'selected'
 const pill = (text, kind = '') => `<span class="pill ${kind}">${esc(text)}</span>`;
 const money = (n) => `${num(Math.round(Number(n) * 100) / 100)} грн`;
 const DOC_KINDS = { sanitary: 'Санітарна книжка', id: 'Паспорт або ID-картка', other: 'Інший документ' };
+const AI_BADGE = { ok: ['ШІ: підходить', 'ok'], name_mismatch: ['ШІ: ім’я не збігається', 'warn'], mismatch: ['ШІ: не той документ', 'bad'], unreadable: ['ШІ: не читається', 'bad'], unchecked: ['Не перевірено ШІ', 'warn'] };
 const DOC_STATUS = { pending: ['На перевірці', 'warn'], verified: ['Перевірено', 'ok'], rejected: ['Відхилено', 'bad'] };
 const PAY_METHODS = { card: 'картку', apple: 'Apple Pay', google: 'Google Pay', mono: 'monopay' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -231,7 +232,7 @@ function viewPrivacy() {
     <h2>4. Кому ми передаємо дані</h2>
     <ul>
       <li><b>Заклади:</b> до оплати заклад бачить лише ім’я (з першою літерою прізвища), рейтинг, навички, досвід, район і те, які документи додано. Телефон або Telegram і самі файли документів відкриваються закладу лише після того, як він оплатив відкриття контакту. Виконавець бачить, які заклади відкрили його контакт.</li>
-      <li><b>Постачальники послуг:</b> хостинг і база даних (Supabase), Telegram (сповіщення), платіжний провайдер (оплата), служби «Дії» (вхід і документи, коли підключені), постачальник ШІ для підсумків відгуків (передаються лише тексти відгуків без контактних даних).</li>
+      <li><b>Постачальники послуг:</b> хостинг і база даних (Supabase), Telegram (сповіщення), платіжний провайдер (оплата), служби «Дії» (вхід і документи, коли підключені), постачальник ШІ (Anthropic): для підсумків відгуків передаються лише тексти відгуків без контактних даних, а для автоматичної перевірки завантажених вами документів передається сам файл документа й ім’я з профілю, лише на час перевірки.</li>
       <li><b>Державні органи:</b> лише за законною вимогою.</li>
     </ul>
     <p>Ми не продаємо ваші дані і не передаємо їх у країни-агресори та підсанкційним особам.</p>
@@ -286,7 +287,7 @@ async function viewAdmin(my, params) {
     const P = Object.fromEntries(ps.map((p) => [p.id, p.full_name]));
     const st = { pending: ['Очікує', 'warn'], verified: ['Перевірено', 'ok'], rejected: ['Відхилено', ''] };
     body = `<h2>Документи виконавців</h2><div class="list">${(ds || []).map((d) => `<div class="card"><div class="shift-head"><div><h3>${esc(DOC_KINDS[d.kind] || d.kind)}</h3>
-      <div class="muted small">${esc(P[d.owner_id] || 'Виконавець')} · ${esc(d.file_name)}${d.source === 'diia' ? ' · з Дії' : ''} · ${esc(dtf.format(new Date(d.created_at)))}</div></div>${pill(...(st[d.status] || [d.status, '']))}</div>
+      <div class="muted small">${esc(P[d.owner_id] || 'Виконавець')} · ${esc(d.file_name)}${d.source === 'diia' ? ' · з Дії' : ''} · ${esc(dtf.format(new Date(d.created_at)))}</div>${d.ai_note ? `<div class="small" style="margin-top:4px">${esc(d.ai_note)}</div>` : ''}</div><div class="actions">${d.source === 'diia' ? '' : pill(...(AI_BADGE[d.ai_verdict || 'unchecked'] || ['', '']))}${pill(...(st[d.status] || [d.status, '']))}</div></div>
       <div class="actions">${d.file_path ? `<button class="btn ghost sm" data-action="opendoc" data-path="${esc(d.file_path)}">Переглянути файл</button>` : ''}
       <button class="btn sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="verified">Підтвердити</button>
       <button class="btn ghost sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="rejected">Відхилити</button></div></div>`).join('') || '<div class="empty">Документів ще немає.</div>'}</div>`;
@@ -884,7 +885,7 @@ async function viewProfile(my) {
   if (my !== seq) return;
   const w = d || {};
   const docs = docsRes.data || [];
-  const docRows = docs.map((x) => `<div class="doc"><div><strong>${esc(DOC_KINDS[x.kind] || x.kind)}</strong><div class="muted small">${esc(x.file_name)}${x.source === 'diia' ? ' · отримано з Дії' : ''}</div></div>
+  const docRows = docs.map((x) => `<div class="doc"><div><strong>${esc(DOC_KINDS[x.kind] || x.kind)}</strong><div class="muted small">${esc(x.file_name)}${x.source === 'diia' ? ' · отримано з Дії' : ''}</div>${x.ai_note ? `<div class="small doc-note ${x.status === 'rejected' ? 'bad' : ''}">${esc(x.ai_note)}</div>` : ''}</div>
     <div class="actions">${pill(...DOC_STATUS[x.status])}<button type="button" class="btn ghost sm" data-action="opendoc" data-path="${esc(x.file_path)}">Відкрити</button><button type="button" class="btn ghost sm" data-action="deldoc" data-id="${x.id}" data-path="${esc(x.file_path)}">Видалити</button></div></div>`).join('');
   const docsHtml = `<div class="docs"><h3>Документи</h3><p class="muted small">Заклади бачать, що документи підтягнуті, але відкрити файли зможуть лише після того, як відкриють ваш контакт.</p>
     ${diiaBtn('Підтягнути документи з')}
@@ -1172,9 +1173,14 @@ const forms = {
     const path = `${session.user.id}/${crypto.randomUUID()}.${ext}`;
     const up = await sb.storage.from('documents').upload(path, f, { contentType: f.type });
     if (up.error) throw up.error;
-    const { error } = await sb.from('documents').insert({ kind: fd.kind, file_name: f.name.slice(0, 120), file_path: path });
-    if (error) { await sb.storage.from('documents').remove([path]); throw error; }
-    toast('Документ завантажено. Ми його перевіримо.');
+    const ins = await sb.from('documents').insert({ kind: fd.kind, file_name: f.name.slice(0, 120), file_path: path }).select('id').single();
+    if (ins.error) { await sb.storage.from('documents').remove([path]); throw ins.error; }
+    toast('Перевіряємо документ…');
+    let res = null;
+    try { const r = await sb.functions.invoke('verify-document', { body: { doc_id: ins.data.id } }); res = r.data; } catch (_) { /* лишається «на перевірці» */ }
+    if (res?.status === 'rejected') toast(res.note || 'Документ не підійшов. Завантажте потрібний.', true);
+    else if (res?.verdict === 'name_mismatch') toast('Документ завантажено, але ім’я не збігається з профілем. Його перевірить адміністратор.');
+    else toast('Документ завантажено і передано на підтвердження.');
     await route();
   },
   async profile(fd) {

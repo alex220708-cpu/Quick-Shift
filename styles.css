@@ -403,3 +403,6 @@ select.fchip { appearance: auto; padding-right: 10px; }
 .avail.on .tgl { background: #3FA34D; }
 .avail.on .tgl i { transform: translateX(24px); }
 .tgl:disabled { opacity: .6; }
+
+.doc-note { margin-top: 4px; color: var(--ink2); }
+.doc-note.bad { color: #B3261E; }
