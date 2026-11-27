@@ -544,3 +544,7 @@ body:not([data-page="landing"]) #app > *:nth-child(n+4) { animation-delay: 110ms
   body.has-tabs nav.tabs a svg { flex: none; }
 }
 @media (max-width: 380px) { body.has-tabs nav.tabs a:not(.btn) { font-size: 10px; } }
+@media (max-width: 760px) {
+  body.has-tabs .foot { display: none; }
+  body.has-tabs main { padding-bottom: calc(var(--tabh) + 28px + env(safe-area-inset-bottom)); }
+}
