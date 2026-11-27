@@ -536,9 +536,4 @@ body:not([data-page="landing"]) #app > *:nth-child(n+4) { animation-delay: 110ms
   .auth-alt a, form + p a { display: inline-block; padding: 8px 0; }
 }
 .l-strip { display: contents; }
-@media (max-width: 980px) {
-  .l-strip { display: flex; gap: 12px; margin: 36px -16px 0; padding: 14px 16px 22px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .l-strip::-webkit-scrollbar { display: none; }
-  .l-strip .l-float { display: block; position: static; flex: 0 0 62%; max-width: 240px; scroll-snap-align: center; animation: l-in 560ms var(--ease) both; transform: rotate(var(--r)); }
-  .l-strip .f1 { --r: -2deg; } .l-strip .f2 { --r: 1.5deg; } .l-strip .f3 { --r: -1deg; } .l-strip .f4 { --r: 2deg; }
-}
+@media (max-width: 980px) { .l-strip { display: none; } }
