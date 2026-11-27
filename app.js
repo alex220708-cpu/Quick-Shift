@@ -661,7 +661,7 @@ async function viewVenue(my) {
         <label>Дата<input type="date" name="date" min="${ymd(new Date())}" value="${tomorrow}" required></label>
         <label>Початок<input type="time" name="start" value="18:00" required></label>
         <label>Кінець<input type="time" name="end" value="23:00" required></label>
-        <label>Орієнтовна ставка, грн/год<input type="number" name="rate" min="1" max="5000" step="5" value="130" required></label>
+        <label>Орієнтовна ставка, грн/год<input type="number" name="rate" min="5" max="5000" step="5" value="130" required></label>
         <label>Скільки людей<input type="number" name="slots" min="1" max="50" value="1" required></label>
       </div>
       <label>Нотатка для виконавця<textarea name="notes" maxlength="500" placeholder="Форма одягу, що робити, до кого підійти"></textarea></label>
@@ -1030,7 +1030,14 @@ const actions = {
     else pendingScroll = to;
   },
   copy: async ({ text }) => {
-    try { await navigator.clipboard.writeText(text); toast('Скопійовано'); } catch { toast('Не вдалося скопіювати', true); }
+    try { await navigator.clipboard.writeText(text); toast('Скопійовано'); return; } catch { /* пробуємо запасний спосіб */ }
+    try {
+      const t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select();
+      const ok = document.execCommand('copy'); t.remove();
+      toast(ok ? 'Скопійовано' : 'Не вдалося скопіювати', !ok);
+    } catch { toast('Не вдалося скопіювати', true); }
   },
   wfilter: ({ k, v }) => { wf[k] = k === 'verified' ? v === '1' : v; drawWorkers(); },
   reload: () => route(),
@@ -1186,7 +1193,8 @@ const forms = {
     try { const r = await sb.functions.invoke('verify-document', { body: { doc_id: ins.data.id } }); res = r.data; } catch (_) { /* лишається «на перевірці» */ }
     if (res?.status === 'rejected') toast(res.note || 'Документ не підійшов. Завантажте потрібний.', true);
     else if (res?.verdict === 'name_mismatch') toast('Документ завантажено, але ім’я не збігається з профілем. Його перевірить адміністратор.');
-    else toast('Документ завантажено і передано на підтвердження.');
+    else if (!res || res.verdict === 'unchecked' || res.error) toast('Документ завантажено. Автоматична перевірка зараз недоступна, його перевірить адміністратор.');
+    else toast('Документ пройшов перевірку і передано на підтвердження адміністратору.');
     await route();
   },
   async profile(fd) {
@@ -1207,8 +1215,8 @@ document.addEventListener('click', async (e) => {
   if (!el) return;
   const fn = actions[el.dataset.action];
   if (!fn) return;
-  el.disabled = true;
-  try { await fn(el.dataset, el); } catch (err) { toast(human(err), true); } finally { el.disabled = false; }
+  el.disabled = true; el.classList.add('busy');
+  try { await fn(el.dataset, el); } catch (err) { toast(human(err), true); } finally { el.disabled = false; el.classList.remove('busy'); }
 });
 
 document.addEventListener('input', (e) => {
@@ -1227,8 +1235,8 @@ document.addEventListener('submit', async (e) => {
   if (!f) return;
   e.preventDefault();
   const btn = f.querySelector('[type="submit"]');
-  if (btn) btn.disabled = true;
-  try { await forms[f.dataset.form](Object.fromEntries(new FormData(f))); } catch (err) { toast(human(err), true); } finally { if (btn) btn.disabled = false; }
+  if (btn) { btn.disabled = true; btn.classList.add('busy'); }
+  try { await forms[f.dataset.form](Object.fromEntries(new FormData(f))); } catch (err) { toast(human(err), true); } finally { if (btn) { btn.disabled = false; btn.classList.remove('busy'); } }
 });
 
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
