@@ -608,3 +608,10 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 }
 @media (max-width: 380px) { .brand .wm { font-size: 17px; } .brand .wm img { height: 26px; width: 26px; } nav .btn.sm { padding: 8px 11px; font-size: 13px; } }
 @media (max-width: 340px) { .top { padding-left: 12px; } .brand .wm { font-size: 15px; gap: 5px; } .brand .wm img { height: 24px; width: 24px; } nav .btn.sm { padding: 8px 9px; font-size: 12px; } nav a[href="#/login"] { padding: 10px 4px; font-size: 12px; } }
+
+/* оплата через сторінку monobank */
+.pay-methods { display: flex; flex-wrap: wrap; gap: 10px; }
+.pay-methods span { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; font-weight: 600; font-size: .95rem; }
+.paybox.live .paygo .g-mono, .paybox.live .paygo .g-apple, .paybox.live .paygo .g-google { display: none !important; }
+.paybox.live .paygo .g-card { display: inline !important; }
+[hidden] { display: none !important; }

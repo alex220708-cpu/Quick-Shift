@@ -46,7 +46,7 @@ function openPaySheet(html) {
   if (!el) { el = document.createElement('div'); el.id = 'pay-sheet'; el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on')); }
   el.innerHTML = `<div class="sheet-card">${html}</div>`;
 }
-function closePaySheet() { const el = document.getElementById('pay-sheet'); if (!el) return; el.classList.remove('on'); setTimeout(() => el.remove(), 250); }
+function closePaySheet() { const el = document.getElementById('pay-sheet'); if (!el) return; el.id = 'pay-sheet-old'; el.classList.remove('on'); setTimeout(() => el.remove(), 250); }
 const luhn = (d) => { let sum = 0, alt = false; for (let i = d.length - 1; i >= 0; i--) { let n = +d[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt; } return sum % 10 === 0; };
 // З номера картки ми зберігаємо лише останні 4 цифри. Повний номер, термін дії та CVV нікуди не надсилаються.
 const last4 = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 13 && d.length <= 19 && luhn(d) ? d.slice(-4) : null; };
@@ -93,7 +93,7 @@ function toast(msg, bad = false) {
 
 const show = (html) => { $app.innerHTML = html; };
 const loading = () => show('<p class="muted">Завантаження…</p>');
-const message = (title, text) => show(`<section class="narrow"><h1>${esc(title)}</h1><p class="muted">${esc(text)}</p><a class="btn ghost" href="#/">На головну</a></section>`);
+const message = (title, text, href = '#/', label = 'На головну') => show(`<section class="narrow"><h1>${esc(title)}</h1><p class="muted">${esc(text)}</p><a class="btn ghost" href="${esc(href)}">${esc(label)}</a></section>`);
 
 /* ---------- navigation ---------- */
 const initial = (s) => (String(s || '').trim()[0] || '•').toUpperCase();
@@ -153,6 +153,7 @@ function setSeo(path) {
 }
 let recovery = false;   // користувач прийшов за посиланням «відновити пароль»
 async function route() {
+  closePaySheet();
   const my = ++seq;
   document.body.dataset.page = '';
   if (!(location.hash || '').startsWith('#/notify')) prevHash = location.hash || '#/';
@@ -194,6 +195,7 @@ async function route() {
     if (profile.role === 'venue') {
       if (path === 'workers') return await viewWorkers(my);
       if (path === 'unlock') return await viewUnlock(my, params);
+      if (path === 'paid') return await viewPaid(my, params);
       if (path === 'contact') return await viewContact(my, params);
       if (path === 'payments') return await viewPayments(my);
       return await viewVenue(my);
@@ -740,6 +742,8 @@ async function viewUnlock(my, params) {
   if (d.unlocked) { location.hash = `#/contact?w=${id}`; return; }
   const s = sid ? (await sb.from('shifts').select('role, starts_at, ends_at').eq('id', sid).maybeSingle()).data : null;
   const venue = (await sb.from('venues').select('name').eq('owner_id', session.user.id).maybeSingle()).data;
+  const live = (await sb.rpc('payments_mode')).data === 'live';
+  if (my !== seq) return;
   show(`<section class="narrow wide-ish"><h1>Відкрити контакт</h1>
     <div class="card form">
       <div class="shift-head"><div><h3>${esc(d.name)}${d.skills?.length ? ' · ' + esc(d.skills.slice(0, 2).join(', ')) : ''}</h3>${s ? `<div class="muted">${esc(when(s.starts_at, s.ends_at))}${venue ? ' · ' + esc(venue.name) : ''}</div>` : `<div class="muted small">${esc(d.rating_count ? `★ ${Number(d.rating_avg).toFixed(1)} (${d.rating_count})` : 'нові на платформі')}${d.district ? ' · ' + esc(d.district) + ' р-н' : ''}</div>`}</div>${pill('Очікує оплати', 'warn')}</div>
@@ -747,25 +751,59 @@ async function viewUnlock(my, params) {
       <div class="line total"><span>Разом до оплати</span><strong>${money(UNLOCK_PRICE)}</strong></div>
       <p class="muted small">Оплата одноразова. Контакт залишається у вас у розділі «Мої оплати». Документи виконавця теж можна буде переглянути.</p>
     </div>
-    <form class="card form paybox" data-form="unlock">
+    <form class="card form paybox${live ? ' live' : ''}" data-form="unlock">
       <input type="hidden" name="w" value="${esc(id)}"><input type="hidden" name="s" value="${esc(sid || '')}">
-      <fieldset class="pm"><legend>Спосіб оплати</legend>
+      ${live ? `<div class="pay-methods" aria-label="Способи оплати"><span><i class="pm-ico apple" aria-hidden="true"></i>Apple Pay</span><span><i class="pm-ico google" aria-hidden="true"></i>Google Pay</span><span><i class="pm-ico mono" aria-hidden="true"></i>monopay</span><span><i class="pm-ico cc" aria-hidden="true"></i>Картка</span></div>
+      <p class="muted small">Спосіб оплати ви оберете на захищеній сторінці monobank. Після оплати ви повернетесь сюди, і контакт відкриється.</p>` : ''}
+      <fieldset class="pm"${live ? ' hidden' : ''}><legend>Спосіб оплати</legend>
         <label><input type="radio" name="method" value="apple"><span><i class="pm-ico apple" aria-hidden="true"></i>Apple Pay</span></label>
         <label><input type="radio" name="method" value="google"><span><i class="pm-ico google" aria-hidden="true"></i>Google Pay</span></label>
         <label><input type="radio" name="method" value="mono" checked><span><i class="pm-ico mono" aria-hidden="true"></i>monopay</span></label>
         <label><input type="radio" name="method" value="card"><span><i class="pm-ico cc" aria-hidden="true"></i>Картка</span></label>
       </fieldset>
-      <div class="cardfields">
+      <div class="cardfields"${live ? ' hidden' : ''}>
         <label>Номер картки<input name="card" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23"></label>
         <div class="grid"><label>Термін дії<input name="exp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/РР" maxlength="5"></label>
         <label>CVV<input name="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" placeholder="•••" maxlength="4"></label></div>
       </div>
       <label class="terms"><input type="checkbox" name="terms"><span>Погоджуюсь з <a href="#/terms" target="_blank">умовами сервісу (договір-оферта)</a> і <a href="#/refund" target="_blank">умовами повернення</a>. Розумію, що умови й оплату праці я узгоджую з виконавцем напряму.</span></label>
       <button class="btn brand paygo" type="submit"><span class="g-card">Сплатити ${money(UNLOCK_PRICE)}</span><span class="g-apple">Сплатити через Apple Pay</span><span class="g-google">Сплатити через Google Pay</span><span class="g-mono">Сплатити через monopay</span></button>
-      <p class="muted small testmode">Тестовий режим: гроші поки не списуються.</p>
+      ${live ? '' : '<p class="muted small testmode">Тестовий режим: гроші поки не списуються.</p>'}
     </form>
-    <div class="card note"><strong>🔒 Безпечна оплата</strong><span class="muted">Дані картки обробляє платіжний провайдер, Quick Shift їх не зберігає.</span></div>
+    <div class="card note"><strong>🔒 Безпечна оплата</strong><span class="muted">Дані картки обробляє банк-еквайр monobank. Quick Shift їх не бачить і не зберігає.</span></div>
   </section>`);
+}
+
+/* повернення з банку: чекаємо підтвердження оплати і відкриваємо контакт */
+async function viewPaid(my, params) {
+  const id = params.get('i');
+  if (!id) { location.hash = '#/workers'; return; }
+  show('<section class="narrow"><h1>Перевіряємо оплату</h1><div class="card"><div class="ring" aria-hidden="true" style="margin:8px auto"></div><p class="muted" style="text-align:center">Це займе кілька секунд…</p></div></section>');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let last = null;
+  for (let i = 0; i < 20; i++) {
+    if (my !== seq) return;
+    const r = await sb.functions.invoke('create-unlock-payment', { body: { action: 'status', id } });
+    last = r.data || null;
+    if (last?.unlocked) {
+      payTarget = `#/contact?w=${last.worker_id}`;
+      openPaySheet(`<div class="tg-check big"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg></div>
+        <h2 class="rise">Оплачено</h2><div class="amount rise">${money(UNLOCK_PRICE)}</div>
+        <p class="muted rise">Телефон і Telegram виконавця вже відкрито.</p>
+        <button class="btn rise" type="button" data-action="paydone">Переглянути контакт</button>`);
+      clearTimeout(payTimer);
+      payTimer = setTimeout(() => actions.paydone(), calm ? 1200 : 2600);
+      return;
+    }
+    if (['failure', 'expired', 'reversed', 'error'].includes(last?.status)) break;
+    await wait(2000);
+  }
+  if (my !== seq) return;
+  const wid = last?.worker_id;
+  if (['failure', 'expired', 'reversed', 'error'].includes(last?.status)) {
+    return message('Оплата не пройшла', `Гроші не списано${last?.reason ? ' (' + last.reason + ')' : ''}. Спробуйте ще раз або іншим способом.`, wid ? `#/unlock?w=${wid}` : '#/workers', 'Спробувати ще раз');
+  }
+  return message('Платіж обробляється', 'Банк ще підтверджує оплату. Контакт з’явиться у «Мої оплати» одразу після підтвердження. Якщо гроші списано, а контакту немає, напишіть нам на quickshift.lviv@gmail.com.', '#/payments', 'Мої оплати');
 }
 
 /* контакт відкрито */
@@ -1080,9 +1118,11 @@ const actions = {
   withdraw: ({ id }) => setApp(id, 'withdrawn', 'Відгук скасовано'),
   refundDecide: async ({ id, st }, el) => {
     const note = el.closest('.card').querySelector('.rn')?.value || null;
-    const { error } = await sb.rpc('admin_resolve_refund', { p_id: id, p_status: st, p_note: note });
-    if (error) throw error;
-    toast(st === 'approved' ? 'Повернення схвалено. Тепер поверніть кошти в банку.' : 'Заявку відхилено');
+    const r = await sb.functions.invoke('refund-unlock', { body: { id, st, note } });
+    let err = r.data?.error;
+    if (!err && r.error) { try { err = (await r.error.context.json())?.error; } catch (_) { err = r.error.message; } }
+    if (err) throw new Error(err);
+    toast(st === 'approved' ? (r.data?.refunded ? 'Повернення схвалено. Банк повертає кошти на картку.' : 'Повернення схвалено (тестова оплата, кошти не списувались).') : 'Заявку відхилено');
     await route();
   },
   docDecide: async ({ id, st }) => {
@@ -1166,6 +1206,19 @@ const forms = {
   },
   async unlock(fd) {
     if (fd.terms !== 'on') throw new Error('Підтвердьте згоду з умовами договору.');
+    const pay = await sb.functions.invoke('create-unlock-payment', { body: { action: 'create', worker_id: fd.w, shift_id: fd.s || null } });
+    const pj = pay.data || {};
+    if (pj.already) { location.hash = `#/contact?w=${fd.w}`; return; }
+    if (pj.live && pj.pageUrl) {
+      openPaySheet(`<div class="ring" aria-hidden="true"></div><h2>Переходимо до оплати</h2><p class="muted">Відкриваємо захищену сторінку monobank…</p>`);
+      location.href = pj.pageUrl;
+      return;
+    }
+    if (pay.error || pj.error) {
+      let msg = pj.error;
+      try { if (!msg && pay.error?.context) msg = (await pay.error.context.json())?.error; } catch (_) { /* ignore */ }
+      if (msg) throw new Error(msg);
+    }
     let l4 = null;
     if (fd.method === 'card') {
       l4 = last4(fd.card);
@@ -1261,6 +1314,7 @@ document.addEventListener('submit', async (e) => {
 });
 
 window.addEventListener('scroll', () => { const e = document.querySelector('.scroll-hint'); if (e) { const o = Math.max(0, 1 - window.scrollY / (innerHeight * 0.28)); e.style.opacity = o; e.style.visibility = o ? 'visible' : 'hidden'; } }, { passive: true });
+window.addEventListener('pageshow', (e) => { if (e.persisted) closePaySheet(); });
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
 
 sb.auth.onAuthStateChange((event, s) => {
