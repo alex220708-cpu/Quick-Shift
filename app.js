@@ -480,7 +480,7 @@ function viewHow() {
     <div class="hw-grid">
       ${step(1, 'Опублікуйте зміну', 'Роль, дата, час, орієнтовна ставка й нотатка. Це безкоштовно й займає хвилину.')}
       ${step(2, 'Отримайте відгуки', 'Бачите ім’я, рейтинг, навички та досвід. Телефон і Telegram поки приховані. Можна й самим переглянути анкети.')}
-      ${step(3, `Відкрийте контакт — ${UNLOCK_PRICE} ₴`, 'Оплата за конкретного виконавця: картка, Apple Pay, Google Pay або monopay. Телефон і Telegram одразу на екрані.', 'hot')}
+      ${step(3, `Відкрийте контакт — ${UNLOCK_PRICE} ₴`, 'Оплата за конкретного виконавця, доступні Apple Pay та Google Pay. Телефон і Telegram одразу на екрані.', 'hot')}
       ${step(4, 'Домовтесь напряму', 'Час, ставка, оплата — між вами й виконавцем. Після зміни залиште відгук, це допоможе іншим.')}
     </div>
     <p style="margin-top:34px"><a class="btn" href="#/signup?role=venue">Створити зміну</a></p>
@@ -753,8 +753,7 @@ async function viewUnlock(my, params) {
     </div>
     <form class="card form paybox${live ? ' live' : ''}" data-form="unlock">
       <input type="hidden" name="w" value="${esc(id)}"><input type="hidden" name="s" value="${esc(sid || '')}">
-      ${live ? `<div class="pay-methods" aria-label="Способи оплати"><span><i class="pm-ico apple" aria-hidden="true"></i>Apple Pay</span><span><i class="pm-ico google" aria-hidden="true"></i>Google Pay</span><span><i class="pm-ico mono" aria-hidden="true"></i>monopay</span><span><i class="pm-ico cc" aria-hidden="true"></i>Картка</span></div>
-      <p class="muted small">Спосіб оплати ви оберете на захищеній сторінці monobank. Після оплати ви повернетесь сюди, і контакт відкриється.</p>` : ''}
+      ${live ? `<p class="muted small">Доступні Apple Pay та Google Pay. Оплата відбувається на захищеній сторінці monobank, після неї ви повернетесь сюди, і контакт відкриється.</p>` : ''}
       <fieldset class="pm"${live ? ' hidden' : ''}><legend>Спосіб оплати</legend>
         <label><input type="radio" name="method" value="apple"><span><i class="pm-ico apple" aria-hidden="true"></i>Apple Pay</span></label>
         <label><input type="radio" name="method" value="google"><span><i class="pm-ico google" aria-hidden="true"></i>Google Pay</span></label>
