@@ -589,3 +589,22 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
   .l-hero .l-sub { margin-top: 22px; }
   .l-hero .l-cta { margin-top: 30px; }
 }
+
+/* стрілка-підказка «гортайте вниз» */
+.scroll-hint { position: absolute; left: 50%; bottom: 18px; width: 44px; height: 44px; margin-left: -22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .7); color: var(--ink); cursor: pointer; animation: hint-bob 1.9s ease-in-out infinite; transition: opacity 200ms ease, background-color 200ms ease; -webkit-tap-highlight-color: transparent; }
+.scroll-hint:hover { background: #fff; }
+@keyframes hint-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+@media (prefers-reduced-motion: reduce) { .scroll-hint { animation: none; } }
+@media (min-width: 981px) { .scroll-hint { display: none; } }
+@media (max-width: 760px) {
+  body.has-tabs .scroll-hint { bottom: calc(var(--tabh) + 22px); }
+  /* шапка: кнопка не впирається в край, без тіні, що вилазить під пілюлю */
+  .top { padding-right: 8px; }
+  nav .btn, nav .btn:hover { box-shadow: none; }
+  nav { min-width: 0; margin-left: auto; }
+  nav .btn.sm { padding: 8px 14px; font-size: 14px; }
+  nav a[href="#/login"] { padding: 10px 6px; font-size: 14px; }
+  .brand .wm { font-size: 20px; gap: 7px; } .brand .wm img { height: 30px; width: 30px; }
+}
+@media (max-width: 380px) { .brand .wm { font-size: 17px; } .brand .wm img { height: 26px; width: 26px; } nav .btn.sm { padding: 8px 11px; font-size: 13px; } }
+@media (max-width: 340px) { .top { padding-left: 12px; } .brand .wm { font-size: 15px; gap: 5px; } .brand .wm img { height: 24px; width: 24px; } nav .btn.sm { padding: 8px 9px; font-size: 12px; } nav a[href="#/login"] { padding: 10px 4px; font-size: 12px; } }

@@ -418,6 +418,7 @@ function viewLanding() {
     <div class="l-float k f3" aria-hidden="true"><b>Офіціант</b><small>Сихів · 19:00</small><strong>800 ₴</strong></div>
     <div class="l-float w f4" aria-hidden="true"><b>Адміністратор</b><small>Замарстинів · 20:00</small><strong>1 000 ₴</strong></div>
     </div>
+    <button type="button" class="scroll-hint" data-action="scrollnext" aria-label="Прокрутити вниз"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </section>
 
   <section id="how" class="l-wrap" style="padding-top:96px">
@@ -1068,6 +1069,7 @@ const actions = {
     toast('Поки не бачимо підключення. У чаті з ботом натисніть «Start» і повторіть.', true);
   },
   tgoff: async () => { const { error } = await sb.rpc('unlink_telegram'); if (error) throw error; toast('Сповіщення вимкнено'); await route(); },
+  scrollnext: () => { document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }); },
   logout: async () => { await sb.auth.signOut(); location.hash = '#/'; },
   apply: async ({ id }) => {
     const { error } = await sb.from('applications').insert({ shift_id: id, worker_id: session.user.id });
@@ -1258,6 +1260,7 @@ document.addEventListener('submit', async (e) => {
   try { await forms[f.dataset.form](Object.fromEntries(new FormData(f))); } catch (err) { toast(human(err), true); } finally { if (btn) { btn.disabled = false; btn.classList.remove('busy'); } }
 });
 
+window.addEventListener('scroll', () => { const e = document.querySelector('.scroll-hint'); if (e) { const o = Math.max(0, 1 - window.scrollY / (innerHeight * 0.28)); e.style.opacity = o; e.style.visibility = o ? 'visible' : 'hidden'; } }, { passive: true });
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); route(); });
 
 sb.auth.onAuthStateChange((event, s) => {
