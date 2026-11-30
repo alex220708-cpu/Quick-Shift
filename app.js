@@ -59,7 +59,7 @@ function human(err) {
     ['all slots are filled', 'Усі місця на цю зміну вже зайняті.'],
     ['duplicate key', 'Ви вже відгукувались на цю зміну.'],
     ['row-level security', 'Ця дія вам недоступна.'],
-    ['Invalid login credentials', 'Невірна пошта або пароль.'],
+    ['Invalid login credentials', 'Неправильна пошта або пароль.'],
     ['User already registered', 'Ця пошта вже зареєстрована. Спробуйте увійти.'],
     ['Email not confirmed', 'Підтвердіть пошту за посиланням у листі.'],
     ['Password should be at least', 'Пароль занадто короткий.'],
@@ -76,11 +76,11 @@ function human(err) {
     ['invalid card', 'Перевірте дані картки.'],
     ['Failed to fetch', 'Немає зв’язку з сервером. Перевірте інтернет і спробуйте ще раз.'],
     ['NetworkError', 'Немає зв’язку з сервером. Перевірте інтернет і спробуйте ще раз.'],
-    ['rate limit', 'Забагато спроб. Зачекайте хвилину й повторіть.'],
+    ['rate limit', 'Занадто багато спроб. Зачекайте хвилину й повторіть.'],
   ];
   const hit = map.find(([k]) => m.includes(k));
   if (hit) return hit[1];
-  return /[А-Яа-яІіЇїЄє]/.test(m) ? m : 'Щось пішло не так. Спробуйте ще раз.';
+  return /[А-Яа-яІіЇїЄє]/.test(m) ? m : 'Сталася помилка. Спробуйте ще раз.';
 }
 
 let toastTimer;
@@ -254,7 +254,7 @@ function viewPrivacy() {
     </ul>
     <p>Ми не продаємо ваші дані і не передаємо їх у країни-агресори та підсанкційним особам.</p>
     <h2>5. Скільки ми зберігаємо дані</h2>
-    <p>Поки у вас є акаунт. Після видалення акаунта ми видаляємо або знеособлюємо дані, крім тих, які зобов’язані зберігати за законом (наприклад, платіжні записи для обліку). Завантажені документи ви можете видалити самі в профілі будь-коли.</p>
+    <p>Доки діє ваш акаунт. Після видалення акаунта ми видаляємо або знеособлюємо дані, крім тих, які зобов’язані зберігати за законом (наприклад, платіжні записи для обліку). Завантажені документи ви можете видалити самі в профілі будь-коли.</p>
     <h2>6. Ваші права</h2>
     <p>Ви можете: дізнатися, які дані ми маємо; виправити їх; вимагати видалення; відкликати згоду; заперечити проти обробки; подати скаргу до Уповноваженого Верховної Ради України з прав людини. Напишіть на ${esc(o.email)} — ми відповімо протягом 30 днів.</p>
     <h2>7. Безпека</h2>
@@ -291,7 +291,7 @@ async function viewAdmin(my, params) {
         <div class="muted small">Контакт виконавця: ${esc(p.phone || '—')}</div></div>${pill(open ? 'Очікує' : r.status === 'approved' ? 'Схвалено' : 'Відхилено', open ? 'warn' : r.status === 'approved' ? 'ok' : '')}</div>
         <p><b>${esc(RF_REASONS[r.reason] || r.reason)}</b>${r.comment ? '. ' + esc(r.comment) : ''}</p>
         ${open ? `<div class="line"><input class="rn" placeholder="Коментар для закладу (необов’язково)" maxlength="300" style="flex:1;min-width:200px"><div class="actions"><button class="btn sm" data-action="refundDecide" data-id="${esc(r.id)}" data-st="approved">Схвалити</button><button class="btn ghost sm" data-action="refundDecide" data-id="${esc(r.id)}" data-st="rejected">Відхилити</button></div></div>
-        <p class="muted small">Після «Схвалити» поверніть 80 ₴ закладу у кабінеті банку або еквайра: сайт гроші сам не повертає.</p>` : r.admin_note ? `<p class="muted small">Коментар: ${esc(r.admin_note)}</p>` : ''}</div>`;
+        <p class="muted small">Після «Схвалити» поверніть 80 ₴ закладу у кабінеті банку або еквайра: сайт кошти самостійно не повертає.</p>` : r.admin_note ? `<p class="muted small">Коментар: ${esc(r.admin_note)}</p>` : ''}</div>`;
     };
     const pend = (rs || []).filter((r) => r.status === 'pending'), done = (rs || []).filter((r) => r.status !== 'pending');
     body = `<h2>Очікують рішення (${pend.length})</h2><div class="list">${pend.map(card).join('') || '<div class="empty">Нових заявок немає.</div>'}</div>
@@ -342,7 +342,7 @@ function viewTerms() {
     <h2>4. Оплата й відкриття контакту</h2>
     <p>Послуга вважається наданою в момент, коли контакт відкрито на екрані. Квитанцію з номером ви бачите одразу, історія платежів доступна в розділі «Мої оплати». Умови повернення коштів описано на сторінці <a href="#/refund">«Повернення коштів»</a>.</p>
     <h2>5. Розрахунки між закладом і виконавцем</h2>
-    <p>Ставку, графік та оплату праці заклад і виконавець узгоджують між собою напряму. Заклад сам відповідає за оформлення відносин із виконавцем, виплату винагороди й сплату податків відповідно до законодавства України. Quick Shift не приймає, не зберігає й не виплачує гроші за роботу.</p>
+    <p>Ставку, графік та оплату праці заклад і виконавець узгоджують між собою напряму. Заклад сам відповідає за оформлення відносин із виконавцем, виплату винагороди й сплату податків відповідно до законодавства України. Quick Shift не приймає, не зберігає й не виплачує винагороду за роботу.</p>
     <h2>6. Обов’язки користувачів</h2>
     <ul>
       <li>Надавати достовірні дані й актуальні документи.</li>
@@ -372,7 +372,7 @@ function viewAbout() {
   show(`<section class="narrow legal"><h1 class="t-notify">Про нас і контакти</h1>
     <div class="card legal-body">
     <h2>Що таке Quick Shift</h2>
-    <p>Quick Shift — це сайт, який швидко зводить заклади харчування Львова з людьми, готовими вийти на зміну: офіціантами, барменами, кухарями, бариста. Заклад публікує зміну або обирає виконавця в анкетах, а ми допомагаємо знайти людину за хвилини, а не за дні.</p>
+    <p>Quick Shift — це сервіс, який швидко з’єднує заклади харчування Львова з людьми, готовими вийти на зміну: офіціантами, барменами, кухарями, бариста. Заклад публікує зміну або обирає виконавця в анкетах, а ми допомагаємо знайти людину за хвилини, а не за дні.</p>
     <h2>Як це працює</h2>
     <ul>
       <li><b>Виконавець</b> створює безкоштовний профіль, додає документи й обирає зміни поруч.</li>
@@ -383,7 +383,7 @@ function viewAbout() {
     <h2>Оплата</h2>
     <p>Відкриття контакту можна оплатити карткою, через Apple Pay або Google Pay на захищеній сторінці monobank. Дані картки ми не отримуємо й не зберігаємо.</p>
     <h2>Контакти</h2>
-    <p>Email: <a href="mailto:${esc(o.email)}">${esc(o.email)}</a><br>Місто: Львів. Питання про оплату, повернення, акаунт чи документи пишіть на цю адресу, ми відповідаємо на листи.</p>
+    <p>Email: <a href="mailto:${esc(o.email)}">${esc(o.email)}</a><br>Місто: Львів. Питання про оплату, повернення, акаунт чи документи пишіть на цю адресу, ми відповідаємо на звернення електронною поштою.</p>
     <h2>Хто за цим стоїть</h2>
     <p>Сайт належить ФОП ${esc(o.name)}.<br>Адреса реєстрації: ${esc(o.address)}</p>
     </div></section>`);
@@ -415,7 +415,7 @@ function viewRefund() {
       <li>Натисніть «Запросити повернення» біля потрібного платежу, оберіть причину й коротко опишіть, що сталося.</li>
       <li>Ми розглянемо заявку протягом 3 робочих днів і повідомимо про рішення на сайті та в Telegram.</li>
     </ol>
-    <h2>Як і коли повертаємо гроші</h2>
+    <h2>Як і коли повертаємо кошти</h2>
     <p>Повертаємо на ту саму картку або спосіб оплати, яким ви платили. Банк зазвичай зараховує кошти протягом кількох робочих днів після нашого рішення. На одну оплату можна подати одну заявку.</p>
     <h2>Якщо ви не згодні з рішенням</h2>
     <p>Напишіть на ${esc(o.email)}, вкажіть номер квитанції. Ми ще раз розглянемо ситуацію. Це не обмежує ваших прав за законодавством про захист прав споживачів.</p>
@@ -428,7 +428,7 @@ function viewLanding() {
   const dash = '<a class="btn lg" href="#/">Мій кабінет</a>';
   show(`
   <section class="l-hero">
-    <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · підробіток за потреби</div>
+    <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · робота на зміни за потреби</div>
     <h1 class="l-h1">
       <span class="l-line"><span>Зміна швидко.</span></span>
       <span class="l-line l2"><span>Сьогодні.<i class="l-under"></i></span></span>
@@ -466,7 +466,7 @@ function viewLanding() {
     </div>
     <div id="worker" class="l-box orange rv s2">
       <div class="l-eyebrow">Для виконавців</div>
-      <h3>Хочете підробіток сьогодні?</h3>
+      <h3>Шукаєте роботу на сьогодні?</h3>
       <p>Обирайте зміни поруч і відгукуйтесь в один клік. Для виконавців це безкоштовно.</p>
       ${inn ? '<a class="btn white" href="#/">Мій кабінет</a>' : '<a class="btn white" href="#/signup?role=worker">Знайти зміну</a>'}
     </div>
@@ -491,9 +491,9 @@ function viewHow() {
   const step = (n, t, p, cls = '') => `<div class="hw-step rv${n === 2 ? ' s2' : n === 3 ? ' s3' : ''}"><div class="hw-num">${n}</div><div class="hw-card ${cls}"><h3>${t}</h3><p>${p}</p></div></div>`;
   show(`
   <section class="hw-hero">
-    <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · підробіток на запит</div>
+    <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · робота на зміни на запит</div>
     <h1 class="l-h1 hw-h1"><span class="l-line"><span>Як це</span></span><span class="l-line l2"><span>працює<i class="l-under"></i></span></span></h1>
-    <p class="l-sub l-in d2">Від анкети до домовленості за кілька хвилин. Ми лише зводимо вас, а умови й оплату ви узгоджуєте напряму.</p>
+    <p class="l-sub l-in d2">Від анкети до домовленості за кілька хвилин. Ми лише з’єднуємо вас, а умови й оплату ви узгоджуєте напряму.</p>
     <div class="l-cta l-in d3"><a class="btn lg" href="#/how" data-action="go" data-to="hw-venue">Я заклад</a><a class="btn lg white" href="#/how" data-action="go" data-to="hw-worker">Шукаю зміну</a></div>
   </section>
 
@@ -512,7 +512,7 @@ function viewHow() {
   <section id="hw-worker" class="hw-dark">
     <div class="hw-in">
       <div class="l-eyebrow rv">Для виконавців</div>
-      <h2 class="l-h2 rv">Підробіток поруч, і це безкоштовно</h2>
+      <h2 class="l-h2 rv">Робота на зміни поруч, і це безкоштовно</h2>
       <div class="hw-grid dark">
         ${step(1, 'Створіть анкету', 'Ім’я, навички, досвід, санітарна книжка. Ваш телефон і Telegram приховані від усіх.')}
         ${step(2, 'Відгукуйтесь на зміни', 'Обирайте зміни у своєму районі й відгукуйтесь в один клік. Нові зміни приходять у Telegram.')}
@@ -555,7 +555,7 @@ function viewAuth(mode, params) {
   show(`
   <section class="narrow">
     <h1>${signup ? 'Реєстрація' : 'Вхід'}</h1>
-    <div class="card diia-card">${diiaBtn(signup ? 'Зареєструватись через' : 'Увійти через')}${signup ? '<p class="muted small">Ім’я та документи підтягнуться автоматично — нічого заповнювати вручну</p>' : ''}<div class="or"><span>${signup ? 'або заповніть вручну' : 'або з поштою'}</span></div></div>
+    <div class="card diia-card">${diiaBtn(signup ? 'Зареєструватись через' : 'Увійти через')}${signup ? '<p class="muted small">Ім’я та документи буде підставлено автоматично, заповнювати вручну не потрібно</p>' : ''}<div class="or"><span>${signup ? 'або заповніть вручну' : 'або з поштою'}</span></div></div>
     <form class="card form" data-form="${mode}">
       ${signup ? `
       <fieldset class="seg"><legend>Хто ви?</legend>
@@ -578,13 +578,13 @@ function viewForgot() {
   show(`
   <section class="narrow">
     <h1>Відновлення пароля</h1>
-    <p class="muted">Введіть пошту, з якою реєstрувались. Ми надішлемо посилання, за яким можна задати новий пароль.</p>
+    <p class="muted">Введіть пошту, з якою реєструвались. Ми надішлемо посилання, за яким можна задати новий пароль.</p>
     <form class="card form" data-form="forgot">
       <label>Пошта<input type="email" name="email" required autocomplete="email"></label>
       <button class="btn" type="submit">Надіслати посилання</button>
     </form>
     <p class="muted"><a href="#/login">Повернутись до входу</a></p>
-  </section>`.replace('реєstрувались','реєструвались'));
+  </section>`);
 }
 function viewReset() {
   show(`
@@ -742,7 +742,7 @@ function drawWorkers() {
   const list = dirCache.filter((d) => (!wf.role || (d.skills || []).some((s) => s.toLowerCase().includes(stem(wf.role))))
     && (!wf.district || d.district === wf.district) && (!wf.verified || d.verified));
   show(`<div class="page-head"><h1>Виконавці</h1></div>
-    <div class="card note">Перегляд анкет безкоштовний. Телефон і Telegram відкриваються за ${UNLOCK_PRICE} ₴ за кожного виконавця, одноразово. Документи (наприклад, санітарну книжку) видно в анкеті одразу як «підтягнуті», а переглянути самі файли можна після відкриття контакту.</div>
+    <div class="card note">Перегляд анкет безкоштовний. Телефон і Telegram відкриваються за ${UNLOCK_PRICE} ₴ за кожного виконавця, одноразово. Документи (наприклад, санітарну книжку) видно в анкеті одразу як «імпортовані», а переглянути самі файли можна після відкриття контакту.</div>
     <div class="actions fchips"><button class="fchip ${wf.role ? '' : 'on'}" data-action="wfilter" data-k="role" data-v="">Усі ролі</button>${WF_ROLES.map((r) => `<button class="fchip ${wf.role === r ? 'on' : ''}" data-action="wfilter" data-k="role" data-v="${esc(r)}">${esc(r)}</button>`).join('')}
       <select class="fchip fsel ${wf.district ? 'on' : ''}" data-filter="district" aria-label="Район"><option value="">Район: усі</option>${DISTRICTS.map((x) => `<option ${wf.district === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
       <button class="fchip ${wf.verified ? 'on' : ''}" data-action="wfilter" data-k="verified" data-v="${wf.verified ? '' : '1'}">Перевірені</button></div>
@@ -791,7 +791,7 @@ async function viewUnlock(my, params) {
       </div>
       <label class="terms"><input type="checkbox" name="terms"><span>Погоджуюсь з <a href="#/terms" target="_blank">умовами сервісу (договір-оферта)</a> і <a href="#/refund" target="_blank">умовами повернення</a>. Розумію, що умови й оплату праці я узгоджую з виконавцем напряму.</span></label>
       <button class="btn brand paygo" type="submit"><span class="g-card">Сплатити ${money(UNLOCK_PRICE)}</span><span class="g-apple">Сплатити через Apple Pay</span><span class="g-google">Сплатити через Google Pay</span><span class="g-mono">Сплатити через monopay</span></button>
-      ${live ? '' : '<p class="muted small testmode">Тестовий режим: гроші поки не списуються.</p>'}
+      ${live ? '' : '<p class="muted small testmode">Тестовий режим: кошти поки не списуються.</p>'}
     </form>
     <div class="card note"><strong>🔒 Безпечна оплата</strong><span class="muted">Дані картки обробляє банк-еквайр monobank. Quick Shift їх не бачить і не зберігає.</span></div>
   </section>`);
@@ -826,7 +826,7 @@ async function viewPaid(my, params) {
   if (['failure', 'expired', 'reversed', 'error'].includes(last?.status)) {
     return message('Оплата не пройшла', `Гроші не списано${last?.reason ? ' (' + last.reason + ')' : ''}. Спробуйте ще раз або іншим способом.`, wid ? `#/unlock?w=${wid}` : '#/workers', 'Спробувати ще раз');
   }
-  return message('Платіж обробляється', 'Банк ще підтверджує оплату. Контакт з’явиться у «Мої оплати» одразу після підтвердження. Якщо гроші списано, а контакту немає, напишіть нам на quickshift.lviv@gmail.com.', '#/payments', 'Мої оплати');
+  return message('Платіж обробляється', 'Банк ще підтверджує оплату. Контакт з’явиться у «Мої оплати» одразу після підтвердження. Якщо кошти списано, а контакту немає, напишіть нам на quickshift.lviv@gmail.com.', '#/payments', 'Мої оплати');
 }
 
 /* контакт відкрито */
@@ -901,7 +901,7 @@ function shiftLine(s) {
 }
 
 const availCard = (on) => `<div class="card avail ${on ? 'on' : 'off'}">
-    <div><strong>${on ? 'Я шукаю підробіток' : 'Анкета прихована'}</strong>
+    <div><strong>${on ? 'Я шукаю роботу' : 'Анкета прихована'}</strong>
     <span class="muted small">${on ? 'Заклади бачать вашу анкету (без контактів) і можуть запропонувати зміну.' : 'Заклади не бачать вашу анкету в списку. Ви можете відгукуватись на зміни.'}</span></div>
     <button type="button" class="tgl" role="switch" aria-checked="${on}" aria-label="Показувати анкету закладам" data-action="avail" data-on="${on}"><i></i></button></div>`;
 
@@ -966,8 +966,8 @@ async function viewProfile(my) {
   const docs = docsRes.data || [];
   const docRows = docs.map((x) => `<div class="doc"><div><strong>${esc(DOC_KINDS[x.kind] || x.kind)}</strong><div class="muted small">${esc(x.file_name)}${x.source === 'diia' ? ' · отримано з Дії' : ''}</div>${x.ai_note ? `<div class="small doc-note ${x.status === 'rejected' ? 'bad' : ''}">${esc(x.ai_note)}</div>` : ''}</div>
     <div class="actions">${pill(...DOC_STATUS[x.status])}<button type="button" class="btn ghost sm" data-action="opendoc" data-path="${esc(x.file_path)}">Відкрити</button><button type="button" class="btn ghost sm" data-action="deldoc" data-id="${x.id}" data-path="${esc(x.file_path)}">Видалити</button></div></div>`).join('');
-  const docsHtml = `<div class="docs"><h3>Документи</h3><p class="muted small">Заклади бачать, що документи підтягнуті, але відкрити файли зможуть лише після того, як відкриють ваш контакт.</p>
-    ${diiaBtn('Підтягнути документи з')}
+  const docsHtml = `<div class="docs"><h3>Документи</h3><p class="muted small">Заклади бачать, що документи імпортовано, але відкрити файли зможуть лише після того, як відкриють ваш контакт.</p>
+    ${diiaBtn('Імпортувати документи з')}
     ${docRows || ''}
     <form class="dropzone" data-form="doc"><select name="kind">${Object.entries(DOC_KINDS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
       <label class="filepick"><span>+ Завантажити документ</span><small>PDF, JPG або PNG, до 10 МБ</small><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
@@ -1018,7 +1018,7 @@ async function viewNotify(my) {
   const nf = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
   const feed = (items || []).length
     ? (items).map((n) => `<${n.link ? `a href="${esc(n.link)}"` : 'div'} class="note${n.read_at ? '' : ' new'}"><div>${esc(n.text)}</div><span class="muted small">${nf.format(new Date(n.created_at))}</span></${n.link ? 'a' : 'div'}>`).join('')
-    : `<p class="muted">Поки що нічого. Тут з’являтиметься все важливе: відгуки, оплати, нагадування про зміни.</p>`;
+    : `<p class="muted">Сповіщень поки немає. Тут з’являтиметься все важливе: відгуки, оплати, нагадування про зміни.</p>`;
   if ((items || []).some((n) => !n.read_at)) { await sb.rpc('mark_notifications_read'); unread = 0; renderNav(); }
   show(`<section class="narrow"><h1>Сповіщення</h1>
     <div class="notes">${feed}</div>
@@ -1071,7 +1071,7 @@ const actions = {
       el.setAttribute('aria-checked', String(on)); el.dataset.on = String(on);
       const box = card.firstElementChild; box.classList.add('swap');
       setTimeout(() => {
-        box.querySelector('strong').textContent = on ? 'Я шукаю підробіток' : 'Анкета прихована';
+        box.querySelector('strong').textContent = on ? 'Я шукаю роботу' : 'Анкета прихована';
         box.querySelector('span').textContent = on ? 'Заклади бачать вашу анкету (без контактів) і можуть запропонувати зміну.' : 'Заклади не бачать вашу анкету в списку. Ви можете відгукуватись на зміни.';
         box.classList.remove('swap');
       }, 160);
@@ -1254,7 +1254,7 @@ const forms = {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const label = PAY_METHODS[fd.method] || 'картку';
     openPaySheet(`<div class="ring" aria-hidden="true"></div><h2>Підтверджуємо оплату</h2><p class="muted">${esc(fd.method === 'card' ? 'Перевіряємо картку' : 'Підтвердіть платіж у ' + label)}</p>
-      <ul class="steps"><li>Захищене з’єднання</li><li>Перевірка платежу</li><li>Відкриваємо контакт</li></ul><p class="muted small">Тестовий режим · гроші не списуються</p>`);
+      <ul class="steps"><li>Захищене з’єднання</li><li>Перевірка платежу</li><li>Відкриваємо контакт</li></ul><p class="muted small">Тестовий режим · кошти не списуються</p>`);
     const [res] = await Promise.all([
       sb.rpc('unlock_contact', { p_worker: fd.w, p_method: fd.method, p_last4: l4, p_shift: fd.s || null }),
       wait(calm ? 300 : 2300),
