@@ -77,8 +77,15 @@ function human(err) {
     ['Failed to fetch', 'Немає зв’язку з сервером. Перевірте інтернет і спробуйте ще раз.'],
     ['NetworkError', 'Немає зв’язку з сервером. Перевірте інтернет і спробуйте ще раз.'],
     ['rate limit', 'Занадто багато спроб. Зачекайте хвилину й повторіть.'],
-    ['has_finance', 'У цього акаунта є платежі. Видалення заборонено: фінансові записи зберігаємо для обліку.'],
-    ['cannot delete yourself', 'Власний акаунт видалити не можна.'],
+    ['has_finance', 'У цього є платежі, тому видалити не можна: фінансові записи зберігаємо для обліку. Заблокуйте акаунт замість видалення.'],
+    ['cannot delete yourself', 'З власним акаунтом так робити не можна.'],
+    ['User is banned', 'Акаунт заблоковано. Напишіть на quickshift.lviv@gmail.com.'],
+    ['shift not found', 'Зміну не знайдено.'],
+    ['review not found', 'Відгук не знайдено.'],
+    ['bad status', 'Некоректний статус.'],
+    ['bad audience', 'Оберіть, кому надсилати.'],
+    ['bad text', 'Текст має бути від 3 до 500 символів.'],
+    ['bad link', 'Некоректне посилання.'],
     ['admin account', 'Акаунт адміністратора змінювати не можна.'],
     ['bad name', 'Вкажіть ім’я (до 120 символів).'],
     ['bad venue name', 'Вкажіть назву закладу (до 120 символів).'],
@@ -115,14 +122,16 @@ function renderNav() {
     const venue = profile.role === 'venue';
     const admin = profile.role === 'admin';
     const links = admin
-      ? [['#/admin?t=refunds', 'Повернення', ['#/admin']], ['#/admin?t=users', 'Акаунти', []], ['#/admin?t=docs', 'Документи', []], ['#/admin?t=stats', 'Статистика', []]]
+      ? [['#/admin', 'Огляд', []], ['#/admin?t=users', 'Акаунти', []], ['#/admin?t=shifts', 'Зміни', []], ['#/admin?t=pay', 'Платежі', []]]
       : venue
       ? [['#/venue', 'Мої зміни', ['#/venue']], ['#/workers', 'Виконавці', ['#/workers', '#/unlock', '#/contact']], ['#/payments', 'Мої оплати', ['#/payments']]]
       : [['#/shifts', 'Відкриті зміни', ['#/shifts']], ['#/my', 'Мої відгуки', ['#/my']], ['#/profile', 'Профіль', ['#/profile', '#/views']]];
     const bell = `Сповіщення${unread ? `<span class="badge">${unread > 9 ? '9+' : unread}</span>` : ''}`;
     const first = String(profile.full_name || '').split(' ')[0] || (admin ? 'Адмін' : venue ? 'Заклад' : 'Профіль');
-    const isOn = (h, set) => admin ? curFull === h || (h.includes('refunds') && curFull === '#/admin') : set.includes(cur);
-    const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=users': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
+    const aT = new URLSearchParams(location.hash.split('?')[1] || '').get('t') || 'overview';
+    const aG = { overview: '#/admin', users: '#/admin?t=users', shifts: '#/admin?t=shifts', pay: '#/admin?t=pay', refunds: '#/admin?t=pay' };
+    const isOn = (h, set) => admin ? (cur === '#/admin' || cur === '#/') && aG[aT] === h : set.includes(cur);
+    const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#/admin?t=shifts': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/admin?t=pay': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=users': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
     const tab = (h, t, on, badge = '') => `<a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[h]}"/></svg><span>${t}</span>${badge}</a>`;
     const nb = unread ? `<b class="badge">${unread > 9 ? '9+' : unread}</b>` : '';
     if ($tabs) $tabs.innerHTML = links.map(([h, t, set]) => tab(h, t.replace('Відкриті зміни', 'Зміни').replace('Мої відгуки', 'Відгуки').replace('Мої оплати', 'Оплати').replace('Повернення', 'Повернення'), isOn(h, set))).join('') + tab('#/notify', 'Події', cur === '#/notify', nb);
@@ -148,6 +157,10 @@ async function loadProfile() {
   const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
   if (error) throw error;
   profile = data;
+  if (data && data.role !== 'admin') {
+    const { data: bl } = await sb.from('account_blocks').select('reason').eq('user_id', session.user.id).maybeSingle();
+    if (bl) { profile = null; toast('Акаунт заблоковано' + (bl.reason ? ': ' + bl.reason : '') + '. Напишіть на quickshift.lviv@gmail.com.', true); await sb.auth.signOut(); throw new Error('blocked'); }
+  }
 }
 
 const BASE_TITLE = 'Quick Shift: підробіток у кав’ярнях і ресторанах Львова. Зміни для HoReCa';
@@ -278,11 +291,58 @@ function viewPrivacy() {
 
 /* ---------- admin ---------- */
 const RF_REASONS = { unreachable: 'Виконавець не відповідає', wrong_data: 'Дані в анкеті неправдиві', refused: 'Виконавець відмовився', duplicate: 'Подвійне списання або помилка', other: 'Інша причина' };
+const ADMIN_TABS = [['overview', 'Огляд'], ['refunds', 'Повернення'], ['users', 'Акаунти'], ['shifts', 'Зміни'], ['pay', 'Платежі'], ['reviews', 'Відгуки'], ['docs', 'Документи'], ['broadcast', 'Розсилка'], ['log', 'Журнал']];
+const LOG_LABELS = {
+  account_edit: 'Акаунт відредаговано', account_delete: 'Акаунт видалено', block: 'Акаунт заблоковано', unblock: 'Акаунт розблоковано',
+  doc_verified: 'Документ підтверджено', doc_rejected: 'Документ відхилено', doc_pending: 'Документ повернено на перевірку',
+  shift_open: 'Зміну відкрито', shift_filled: 'Набір на зміну закрито', shift_completed: 'Зміну завершено', shift_cancelled: 'Зміну скасовано', shift_delete: 'Зміну видалено',
+  review_delete: 'Відгук видалено', broadcast: 'Розсилка', refund_approved: 'Повернення схвалено', refund_rejected: 'Повернення відхилено',
+};
+const ADMIN_LINKS = [['', 'Без посилання'], ['#/shifts', 'Відкриті зміни (для виконавців)'], ['#/workers', 'Виконавці (для закладів)'], ['#/venue', 'Мої зміни (для закладів)'], ['#/profile', 'Профіль (для виконавців)']];
+
+let adminOv = null, adminUsers = [], adminShifts = [], adminPay = { unlocks: [], stuck: [] }, adminReviews = [], adminLog = [];
+const adq = { users: '', shifts: '', pay: '', reviews: '', log: '' };   // пошукові рядки
+const adf = { users: '', shifts: '' };                                   // фільтри-«чіпи»
+const dFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' });
+const dtFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fd1 = (iso) => (iso ? dFmt.format(new Date(iso)) : '—');
+const fd2 = (iso) => (iso ? dtFmt.format(new Date(iso)) : '—');
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+function downloadCsv(name, rows) {
+  const cell = (c) => { let s = String(c ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const adBar = (kind, ph, chips = [], extra = '') => `<div class="au-bar"><input type="search" data-aq="${kind}" placeholder="${esc(ph)}" value="${esc(adq[kind] || '')}" autocomplete="off" aria-label="${esc(ph)}">
+  ${chips.length ? `<div class="actions fchips">${chips.map(([v, t]) => `<button class="fchip ${(adf[kind] || '') === v ? 'on' : ''}" data-action="adfilter" data-k="${kind}" data-v="${v}">${t}</button>`).join('')}</div>` : ''}${extra}</div>
+  <p class="muted small">Показано: <b id="ad-count">0</b> з <span id="ad-total">0</span></p><div id="ad-list" class="list"></div>`;
+const adHas = (kind, fields) => { const q = (adq[kind] || '').trim().toLowerCase(); return !q || fields.some((x) => String(x ?? '').toLowerCase().includes(q)); };
+function adFill(items, total, card, empty = 'Нічого не знайдено.') {
+  const el = document.getElementById('ad-list'); if (!el) return;
+  document.getElementById('ad-count').textContent = items.length;
+  document.getElementById('ad-total').textContent = total;
+  el.innerHTML = items.map(card).join('') || `<div class="empty">${empty}</div>`;
+}
+const ADRAW = { users: () => drawAccounts(), shifts: () => drawShifts(), pay: () => drawPay(), reviews: () => drawReviews(), log: () => drawLog() };
+
 async function viewAdmin(my, params) {
-  const tab = ['refunds', 'users', 'docs', 'stats'].includes(params.get('t')) ? params.get('t') : 'refunds';
-  const tabs = `<div class="chips" role="tablist">${[['refunds', 'Повернення'], ['users', 'Акаунти'], ['docs', 'Документи'], ['stats', 'Статистика']].map(([k, t]) => `<a class="fchip${tab === k ? ' on' : ''}" href="#/admin?t=${k}">${t}</a>`).join('')}</div>`;
+  const t = params.get('t');
+  const tab = ADMIN_TABS.some(([k]) => k === t) ? t : 'overview';
+  const { data: ov, error: oe } = await sb.rpc('admin_overview');
+  if (oe) throw oe;
+  adminOv = ov;
+  const badge = (k) => (k === 'refunds' ? ov.refund_pending : k === 'docs' ? ov.docs_pending : 0);
+  const tabs = `<div class="chips admin-tabs" role="tablist">${ADMIN_TABS.map(([k, n]) => `<a class="fchip${tab === k ? ' on' : ''}" href="#/admin${k === 'overview' ? '' : '?t=' + k}">${n}${badge(k) ? `<b class="badge">${badge(k)}</b>` : ''}</a>`).join('')}</div>`;
   let body = '';
-  if (tab === 'refunds') {
+  if (tab === 'overview') {
+    body = adminOverviewHtml(ov);
+  } else if (tab === 'refunds') {
     const { data: rs, error } = await sb.from('refund_requests').select('*').order('created_at', { ascending: false });
     if (error) throw error;
     const ids = (rs || []).map((r) => r.unlock_id);
@@ -308,12 +368,35 @@ async function viewAdmin(my, params) {
     const { data, error } = await sb.rpc('admin_list_accounts');
     if (error) throw error;
     adminUsers = data || [];
-    body = `<div class="au-bar"><input id="au-q" type="search" placeholder="Пошук: ім’я, заклад, телефон, пошта" value="${esc(au.q)}" autocomplete="off">
-      <div class="actions fchips">${[['', 'Усі'], ['worker', 'Виконавці'], ['venue', 'Заклади']].map(([v, t]) => `<button class="fchip ${au.role === v ? 'on' : ''}" data-action="aufilter" data-v="${v}">${t}</button>`).join('')}</div></div>
-      <p class="muted small">Показано: <b id="au-count">0</b> з ${adminUsers.length}</p><div id="au-list" class="list"></div>`;
+    body = adBar('users', 'Пошук: ім’я, заклад, телефон, пошта', [['', 'Усі'], ['worker', 'Виконавці'], ['venue', 'Заклади'], ['unverified', 'Неперевірені'], ['blocked', 'Заблоковані'], ['finance', 'З платежами']],
+      `<div class="actions"><button class="btn ghost sm" data-action="exportUsers">Експорт CSV</button></div>`);
+  } else if (tab === 'shifts') {
+    const { data, error } = await sb.rpc('admin_list_shifts');
+    if (error) throw error;
+    adminShifts = data || [];
+    body = adBar('shifts', 'Пошук: заклад, посада', [['', 'Усі'], ['open', 'Відкриті'], ['soon', 'Найближчі 48 год'], ['nobody', 'Без відгуків'], ['completed', 'Завершені'], ['cancelled', 'Скасовані']]);
+  } else if (tab === 'pay') {
+    const { data, error } = await sb.rpc('admin_list_payments');
+    if (error) throw error;
+    adminPay = data || { unlocks: [], stuck: [] };
+    const sum = adminPay.unlocks.reduce((a, u) => a + Number(u.amount || 0), 0);
+    const ref = adminPay.unlocks.filter((u) => u.refund_status === 'approved').reduce((a, u) => a + Number(u.amount || 0), 0);
+    body = `<div class="stats"><div class="card"><div class="muted small">Оплат у списку</div><div class="big">${adminPay.unlocks.length}</div></div>
+      <div class="card"><div class="muted small">Сума</div><div class="big">${money(sum)}</div></div>
+      <div class="card"><div class="muted small">Повернено</div><div class="big">${money(ref)}</div></div>
+      <div class="card"><div class="muted small">Чистий дохід</div><div class="big">${money(sum - ref)}</div></div></div>
+      <div style="height:14px"></div>${adBar('pay', 'Пошук: заклад, виконавець, квитанція', [], `<div class="actions"><button class="btn ghost sm" data-action="exportPay">Експорт CSV для обліку</button></div>`)}
+      ${adminPay.stuck.length ? `<h2>Незавершені чи збійні оплати</h2><div class="list">${adminPay.stuck.map((x) => `<div class="card"><div class="shift-head"><div><h3>${esc(x.owner_name || 'Заклад')} · ${money(x.amount)}</h3><div class="muted small">${esc(fd2(x.created_at))}${x.note ? ' · ' + esc(x.note) : ''}</div></div>${pill(x.status, 'warn')}</div></div>`).join('')}</div>` : ''}`;
+  } else if (tab === 'reviews') {
+    const { data, error } = await sb.rpc('admin_list_reviews');
+    if (error) throw error;
+    adminReviews = data || [];
+    body = adBar('reviews', 'Пошук: автор, виконавець, текст');
   } else if (tab === 'docs') {
     const { data: ds, error } = await sb.from('documents').select('*').order('created_at', { ascending: false }).limit(100);
     if (error) throw error;
+    const rank = { pending: 0, rejected: 1, verified: 2 };
+    ds.sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
     const oids = [...new Set((ds || []).map((d) => d.owner_id))];
     const ps = oids.length ? (await sb.from('profiles').select('id, full_name').in('id', oids)).data || [] : [];
     const P = Object.fromEntries(ps.map((p) => [p.id, p.full_name]));
@@ -323,32 +406,66 @@ async function viewAdmin(my, params) {
       <div class="actions">${d.file_path ? `<button class="btn ghost sm" data-action="opendoc" data-path="${esc(d.file_path)}">Переглянути файл</button>` : ''}
       <button class="btn sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="verified">Підтвердити</button>
       <button class="btn ghost sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="rejected">Відхилити</button></div></div>`).join('') || '<div class="empty">Документів ще немає.</div>'}</div>`;
+  } else if (tab === 'broadcast') {
+    body = `<h2>Розсилка сповіщень</h2><p class="muted">Повідомлення з’явиться у розділі «Події» на сайті, а у кого підключено Telegram, прийде й туди. Заблокованим акаунтам розсилка не йде. Надіслане повернути не можна.</p>
+      <form class="form card" data-form="adminBroadcast">
+        <label>Кому<select name="audience"><option value="worker">Усім виконавцям (${adminOv.workers})</option><option value="venue">Усім закладам (${adminOv.venues})</option><option value="all">Усім (${adminOv.workers + adminOv.venues})</option></select></label>
+        <label>Текст<textarea name="text" id="bc-text" rows="4" maxlength="500" required placeholder="Наприклад: У Львові зʼявились нові зміни на вихідні. Зайдіть і відгукніться."></textarea><span class="muted small"><span id="bc-n">0</span> / 500</span></label>
+        <label>Посилання після натискання<select name="link">${ADMIN_LINKS.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select></label>
+        <div class="actions"><button class="btn" type="submit">Надіслати</button></div>
+      </form>`;
   } else {
-    const c = async (t, f) => { let q = sb.from(t).select('id', { count: 'exact', head: true }); if (f) q = f(q); return (await q).count || 0; };
-    const [workers, venues, shifts, openShifts, unlocks, refPend] = await Promise.all([
-      c('profiles', (q) => q.eq('role', 'worker')), c('profiles', (q) => q.eq('role', 'venue')), c('shifts'),
-      c('shifts', (q) => q.eq('status', 'open')), c('contact_unlocks'), c('refund_requests', (q) => q.eq('status', 'pending')),
-    ]);
-    const box = (t, v) => `<div class="card"><div class="muted small">${t}</div><div class="big">${v}</div></div>`;
-    body = `<div class="stats">${box('Виконавців', workers)}${box('Закладів', venues)}${box('Змін усього', shifts)}${box('Відкритих змін', openShifts)}${box('Відкрито контактів', unlocks)}${box('Дохід (80 ₴ × контакти)', money(unlocks * UNLOCK_PRICE))}${box('Заявок на повернення', refPend)}</div>
-      <p class="muted small">Дохід без урахування схвалених повернень.</p>`;
+    const { data, error } = await sb.from('admin_log').select('*').order('created_at', { ascending: false }).limit(300);
+    if (error) throw error;
+    adminLog = data || [];
+    body = `<p class="muted">Усі дії адміністратора: редагування, блокування, видалення, рішення за документами, повернення, розсилки.</p>${adBar('log', 'Пошук у журналі')}`;
   }
   if (my !== seq) return;
   show(`<div class="page-head"><h1>Адмін-панель</h1></div>${tabs}${body}`);
-  if (tab === 'users') drawAccounts();
+  if (ADRAW[tab]) ADRAW[tab]();
 }
 
-let adminUsers = [];
-const au = { q: '', role: '' };
-const dFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' });
+function adminOverviewHtml(o) {
+  const box = (t, v, s = '') => `<div class="card"><div class="muted small">${t}</div><div class="big">${v}</div>${s ? `<div class="muted small">${s}</div>` : ''}</div>`;
+  const todo = [
+    [o.refund_pending, 'заявок на повернення чекають рішення', '#/admin?t=refunds'],
+    [o.docs_pending, 'документів на перевірці', '#/admin?t=docs'],
+    [o.unfilled48, 'змін найближчих 48 годин без жодного відгуку', '#/admin?t=shifts'],
+    [o.unverified, 'виконавців без підтвердженого ID', '#/admin?t=users'],
+  ].filter((x) => x[0] > 0);
+  const spark = (key, title) => {
+    const s = o.series || [], max = Math.max(1, ...s.map((x) => x[key]));
+    return `<div class="card"><div class="muted small">${title}: <b>${s.reduce((a, x) => a + x[key], 0)}</b> за 14 днів</div>
+      <div class="spark">${s.map((x) => `<i style="height:${Math.round((x[key] / max) * 100)}%" title="${esc(x.d)}: ${x[key]}"></i>`).join('')}</div>
+      <div class="spark-x"><span>${esc(s[0]?.d || '')}</span><span>${esc(s[s.length - 1]?.d || '')}</span></div></div>`;
+  };
+  return `<h2>Потребує уваги</h2>
+    <div class="list">${todo.length ? todo.map(([n, t, h]) => `<a class="card todo" href="${h}"><b>${n}</b><span>${t}</span><i aria-hidden="true">→</i></a>`).join('') : '<div class="empty">Усе гаразд: нічого не чекає на вас.</div>'}</div>
+    <h2>Цифри</h2>
+    <div class="stats">
+      ${box('Виконавців', o.workers, `нових за 7 днів: ${o.new7 > 0 ? o.new7 : 0}`)}
+      ${box('Закладів', o.venues)}
+      ${box('Відкритих змін', o.shifts_open, `створено за 7 днів: ${o.shifts_7} · усього: ${o.shifts_all}`)}
+      ${box('Відкрито контактів', o.unlocks_all, `за 7 днів: ${o.unlocks_7} · за 30 днів: ${o.unlocks_30}`)}
+      ${box('Дохід за 7 днів', money(o.rev_7), `за 30 днів: ${money(o.rev_30)}`)}
+      ${box('Дохід усього', money(o.rev_all), `повернено: ${money(o.refunded)} · чистий: ${money(o.rev_all - o.refunded)}`)}
+      ${box('Заблоковано', o.blocked)}
+    </div>
+    <h2>Останні 14 днів</h2>
+    <div class="stats">${spark('reg', 'Реєстрації')}${spark('unlocks', 'Відкриті контакти')}${spark('shifts', 'Нові зміни')}</div>`;
+}
+
+/* --- акаунти --- */
 function accountCard(u) {
   const venue = u.role === 'venue';
   const title = venue ? (u.venue_name || u.full_name || 'Заклад') : (u.full_name || 'Виконавець');
   const sub = venue && u.full_name ? `Контактна особа: ${u.full_name}` : '';
   const stats = venue ? `змін: ${u.n_shifts}` : `відгуків: ${u.n_apps} · документів: ${u.n_docs}`;
   const pills = [pill(venue ? 'Заклад' : 'Виконавець'),
+    u.blocked ? pill('Заблоковано', 'bad') : '',
     !venue && u.verified ? pill('Перевірений', 'ok') : '',
     !venue && u.show_profile === false ? pill('Анкету приховано', 'warn') : '',
+    u.has_note ? pill('Є нотатка') : '',
     u.has_finance ? pill('Є платежі', 'warn') : ''].join('');
   const sel = (name, list, cur, blank) => `<select name="${name}">${blank ? `<option value="">Не вказано</option>` : ''}${options(cur && !list.includes(cur) ? [...list, cur] : list, cur)}</select>`;
   const fields = venue
@@ -363,19 +480,111 @@ function accountCard(u) {
        <label class="au-chk"><input type="checkbox" name="show_profile" ${u.show_profile !== false ? 'checked' : ''}> Анкету видно закладам</label>`;
   return `<div class="card au-card" data-uid="${esc(u.id)}"><div class="shift-head"><div><h3>${esc(title)}</h3>
       <div class="muted small">${esc(sub)}${sub ? ' · ' : ''}${esc(u.phone || 'без телефону')} · ${esc(u.email || 'без пошти')}</div>
-      <div class="muted small">Реєстрація: ${esc(dFmt.format(new Date(u.created_at)))}${u.last_sign_in_at ? ' · вхід: ' + esc(dFmt.format(new Date(u.last_sign_in_at))) : ''} · ${esc(stats)}</div></div>
+      <div class="muted small">Реєстрація: ${esc(fd1(u.created_at))}${u.last_sign_in_at ? ' · вхід: ' + esc(fd1(u.last_sign_in_at)) : ''} · ${esc(stats)}</div></div>
       <div class="actions">${pills}</div></div>
-    <div class="actions"><button class="btn ghost sm" data-action="auedit" data-id="${esc(u.id)}">Редагувати</button><button class="btn danger sm" data-action="audel" data-id="${esc(u.id)}">Видалити</button></div>
+    <div class="actions"><button class="btn ghost sm" data-action="audetail" data-id="${esc(u.id)}">Докладніше</button><button class="btn ghost sm" data-action="auedit" data-id="${esc(u.id)}">Редагувати</button>
+      <button class="btn ghost sm" data-action="aublock" data-id="${esc(u.id)}">${u.blocked ? 'Розблокувати' : 'Заблокувати'}</button><button class="btn danger sm" data-action="audel" data-id="${esc(u.id)}">Видалити</button></div>
     <form class="form au-form" data-form="adminUser" hidden><input type="hidden" name="id" value="${esc(u.id)}"><input type="hidden" name="role" value="${esc(u.role)}">
       ${fields}<label>Телефон<input name="phone" type="tel" value="${esc(u.phone || '')}" maxlength="30"></label>
-      <div class="actions"><button class="btn sm" type="submit">Зберегти</button><button class="btn ghost sm" type="button" data-action="auedit" data-id="${esc(u.id)}">Скасувати</button></div></form></div>`;
+      <div class="actions"><button class="btn sm" type="submit">Зберегти</button><button class="btn ghost sm" type="button" data-action="auedit" data-id="${esc(u.id)}">Скасувати</button></div></form>
+    <div class="au-detail" hidden></div></div>`;
 }
 function drawAccounts() {
-  const el = document.getElementById('au-list'); if (!el) return;
-  const q = au.q.trim().toLowerCase();
-  const list = adminUsers.filter((u) => (!au.role || u.role === au.role) && (!q || [u.full_name, u.venue_name, u.phone, u.email].some((x) => String(x || '').toLowerCase().includes(q))));
-  const c = document.getElementById('au-count'); if (c) c.textContent = list.length;
-  el.innerHTML = list.map(accountCard).join('') || '<div class="empty">Нічого не знайдено.</div>';
+  const f = adf.users;
+  const list = adminUsers.filter((u) => {
+    if (f === 'worker' || f === 'venue') { if (u.role !== f) return false; }
+    else if (f === 'unverified') { if (u.role !== 'worker' || u.verified) return false; }
+    else if (f === 'blocked') { if (!u.blocked) return false; }
+    else if (f === 'finance') { if (!u.has_finance) return false; }
+    return adHas('users', [u.full_name, u.venue_name, u.phone, u.email]);
+  });
+  adFill(list, adminUsers.length, accountCard);
+}
+function accountDetail(d) {
+  const p = d.profile, venue = p.role === 'venue';
+  const ul = (arr, f, empty) => (arr.length ? `<ul class="ad-ul">${arr.map(f).join('')}</ul>` : `<p class="muted small">${empty}</p>`);
+  const blockInfo = d.block ? `<div class="ad-warn"><b>Заблоковано ${esc(fd1(d.block.blocked_at))}</b>${d.block.reason ? ': ' + esc(d.block.reason) : ''}</div>` : '';
+  const rv = (r) => `<li>${esc(stars(r.rating))} · ${r.received ? 'від' : 'для'} ${esc(r.other_name || '—')} · ${esc(fd1(r.created_at))}${r.comment ? `<br><span class="muted">${esc(r.comment)}</span>` : ''}
+    <button class="btn danger sm" data-action="revdel" data-id="${esc(r.id)}">Видалити</button></li>`;
+  const DS = { pending: 'на перевірці', verified: 'підтверджено', rejected: 'відхилено' };
+  return `${blockInfo}
+    <div class="muted small">Пошта: ${esc(p.email || '—')}${p.email_confirmed_at ? '' : ' (не підтверджена)'} · Telegram: ${p.tg_linked ? 'підключено' : 'ні'} · Останній вхід: ${esc(fd2(p.last_sign_in_at))}</div>
+    <form class="form" data-form="adminNote"><input type="hidden" name="id" value="${esc(p.id)}">
+      <label>Внутрішня нотатка (бачите лише ви)<textarea name="note" rows="2" maxlength="2000" placeholder="Наприклад: домовились по телефону, просив не видаляти">${esc(d.note || '')}</textarea></label>
+      <div class="actions"><button class="btn ghost sm" type="submit">Зберегти нотатку</button></div></form>
+    <form class="form" data-form="adminMsg"><input type="hidden" name="id" value="${esc(p.id)}">
+      <label>Написати користувачу (прийде в «Події» й у Telegram)<textarea name="text" rows="2" maxlength="500" required></textarea></label>
+      <div class="actions"><button class="btn ghost sm" type="submit">Надіслати</button></div></form>
+    ${venue ? `<h4>Зміни закладу (${d.shifts.length})</h4>${ul(d.shifts, (s) => `<li><b>${esc(s.role)}</b> · ${esc(fd2(s.starts_at))} · ${esc(SHIFT_STATUS[s.status] || s.status)} · відгуків: ${s.n_apps}</li>`, 'Змін немає.')}`
+      : `<h4>Відгуки на зміни (${d.apps.length})</h4>${ul(d.apps, (a) => `<li><b>${esc(a.role)}</b> у «${esc(a.venue_name)}» · ${esc(fd2(a.starts_at))} · ${esc(APP_STATUS[a.status] || a.status)}</li>`, 'Відгуків немає.')}`}
+    <h4>${venue ? 'Відкриті контакти' : 'Хто відкривав контакт'} (${d.unlocks.length})</h4>${ul(d.unlocks, (u) => `<li>${esc(fd2(u.created_at))} · ${venue ? esc(u.worker_name || 'виконавець') : esc(u.venue_name || 'заклад')} · ${money(u.amount)}${u.receipt ? ' · ' + esc(u.receipt) : ''}</li>`, 'Немає.')}
+    <h4>Відгуки (${d.reviews.length})</h4>${ul(d.reviews, rv, 'Немає.')}
+    ${venue ? '' : `<h4>Документи (${d.docs.length})</h4>${ul(d.docs, (x) => `<li>${esc(DOC_KINDS[x.kind] || x.kind)} · ${esc(x.file_name)} · ${esc(DS[x.status] || x.status)}${x.source === 'diia' ? ' · з Дії' : ''}</li>`, 'Немає.')}`}
+    <h4>Дії адміністратора з цим акаунтом</h4>${ul(d.log, (l) => `<li>${esc(fd2(l.created_at))} · ${esc(LOG_LABELS[l.action] || l.action)}</li>`, 'Не було.')}`;
+}
+
+/* --- зміни --- */
+function drawShifts() {
+  const f = adf.shifts, now = Date.now(), in48 = now + 48 * 36e5;
+  const list = adminShifts.filter((s) => {
+    const t = new Date(s.starts_at).getTime();
+    if (f === 'open' && !(s.status === 'open' && t > now)) return false;
+    if (f === 'soon' && !(s.status === 'open' && t > now && t < in48)) return false;
+    if (f === 'nobody' && !(s.status === 'open' && t > now && Number(s.n_apps) === 0)) return false;
+    if (f === 'completed' && s.status !== 'completed') return false;
+    if (f === 'cancelled' && s.status !== 'cancelled') return false;
+    return adHas('shifts', [s.venue_name, s.role, s.district]);
+  });
+  adFill(list, adminShifts.length, (s) => {
+    const kind = s.status === 'open' ? 'ok' : s.status === 'cancelled' ? 'bad' : '';
+    const b = (st, t, cls = 'ghost') => `<button class="btn ${cls} sm" data-action="shiftset" data-id="${esc(s.id)}" data-st="${st}">${t}</button>`;
+    const acts = [
+      s.status === 'open' ? b('filled', 'Закрити набір') : '',
+      s.status === 'filled' || s.status === 'cancelled' ? b('open', s.status === 'cancelled' ? 'Відновити' : 'Відкрити знову') : '',
+      s.status !== 'completed' && s.status !== 'cancelled' ? b('completed', 'Завершено') : '',
+      s.status !== 'cancelled' ? b('cancelled', 'Скасувати', 'danger') : '',
+      !s.has_finance ? `<button class="btn danger sm" data-action="shiftdel" data-id="${esc(s.id)}">Видалити</button>` : '',
+    ].join('');
+    return `<div class="card"><div class="shift-head"><div><h3>${esc(s.role)} · ${esc(s.venue_name)}</h3>
+      <div class="muted small">${esc(when(s.starts_at, s.ends_at))} · ${esc(num(s.hourly_rate))} грн/год · місць: ${s.slots}</div>
+      <div class="muted small">Відгуків: ${s.n_apps}, прийнято: ${s.n_accepted}${s.district ? ' · ' + esc(s.district) : ''}${s.notes ? ' · ' + esc(s.notes) : ''}</div></div>
+      <div class="actions">${pill(SHIFT_STATUS[s.status] || s.status, kind)}${s.has_finance ? pill('Є платежі', 'warn') : ''}</div></div>
+      <div class="actions">${acts}</div></div>`;
+  });
+}
+
+/* --- платежі --- */
+function drawPay() {
+  const list = adminPay.unlocks.filter((u) => adHas('pay', [u.venue_name, u.worker_name, u.receipt]));
+  const RS = { pending: ['Повернення: очікує', 'warn'], approved: ['Повернено', 'ok'], rejected: ['Повернення відхилено', ''] };
+  adFill(list, adminPay.unlocks.length, (u) => `<div class="card"><div class="shift-head"><div><h3>${esc(u.venue_name || 'Заклад')} → ${esc(u.worker_name || 'Виконавець')}</h3>
+    <div class="muted small">${esc(fd2(u.created_at))} · квитанція ${esc(u.receipt || '—')} · ${esc(PAY_METHODS[u.method] === 'картку' ? 'картка' : (PAY_METHODS[u.method] || u.method || '—'))}${u.last4 ? ' •••• ' + esc(u.last4) : ''}</div></div>
+    <div class="actions"><b>${money(u.amount)}</b>${u.refund_status ? pill(...(RS[u.refund_status] || [u.refund_status, ''])) : ''}</div></div></div>`);
+}
+
+/* --- відгуки --- */
+function drawReviews() {
+  const list = adminReviews.filter((r) => adHas('reviews', [r.author_name, r.subject_name, r.comment]));
+  adFill(list, adminReviews.length, (r) => `<div class="card"><div class="shift-head"><div><h3>${esc(stars(r.rating))} · ${esc(r.subject_name || '—')}</h3>
+    <div class="muted small">від ${esc(r.author_name || '—')} · зміна «${esc(r.shift_role)}» · ${esc(fd1(r.created_at))}</div>${r.comment ? `<p>${esc(r.comment)}</p>` : ''}</div>
+    <button class="btn danger sm" data-action="revdel" data-id="${esc(r.id)}">Видалити</button></div></div>`, 'Відгуків ще немає.');
+}
+
+/* --- журнал --- */
+function drawLog() {
+  const list = adminLog.filter((l) => adHas('log', [LOG_LABELS[l.action], l.action, l.target_name, JSON.stringify(l.details)]));
+  const det = (l) => {
+    const d = l.details || {};
+    if (l.action === 'broadcast') return `${d.audience} · отримувачів: ${d.count} · «${d.text}»`;
+    if (l.action === 'block') return `${d.reason || 'без причини'}${d.cancelled_shifts ? ' · скасовано змін: ' + d.cancelled_shifts : ''}`;
+    if (l.action === 'review_delete') return `${d.rating}★ «${d.comment || ''}»`;
+    if (l.action.startsWith('shift_')) return d.role || '';
+    if (l.action.startsWith('doc_')) return `${d.kind || ''} ${d.file || ''}`;
+    if (l.action === 'account_edit') return Object.keys(d).join(', ');
+    return d.note || '';
+  };
+  adFill(list, adminLog.length, (l) => `<div class="card log-row"><div><b>${esc(LOG_LABELS[l.action] || l.action)}</b>${l.target_name ? ' · ' + esc(l.target_name) : ''}
+    <div class="muted small">${esc(det(l))}</div></div><div class="muted small">${esc(fd2(l.created_at))}</div></div>`, 'Журнал порожній.');
 }
 
 /* ---------- terms & refund ---------- */
@@ -1205,8 +1414,35 @@ const actions = {
     toast(st === 'approved' ? (r.data?.refunded ? 'Повернення схвалено. Банк повертає кошти на картку.' : 'Повернення схвалено (тестова оплата, кошти не списувались).') : 'Заявку відхилено');
     await route();
   },
-  aufilter: ({ v }) => { au.role = v; document.querySelectorAll('[data-action="aufilter"]').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); drawAccounts(); },
+  adfilter: ({ k, v }) => { adf[k] = v; document.querySelectorAll(`[data-action="adfilter"][data-k="${k}"]`).forEach((b) => b.classList.toggle('on', b.dataset.v === v)); ADRAW[k](); },
   auedit: ({ id }) => { const f = document.querySelector(`.au-card[data-uid="${id}"] .au-form`); if (f) f.hidden = !f.hidden; },
+  audetail: async ({ id }) => {
+    const box = document.querySelector(`.au-card[data-uid="${id}"] .au-detail`);
+    if (!box) return;
+    if (!box.hidden) { box.hidden = true; return; }
+    const { data, error } = await sb.rpc('admin_get_account', { p_id: id });
+    if (error) throw error;
+    box.innerHTML = accountDetail(data);
+    box.hidden = false;
+  },
+  aublock: async ({ id }) => {
+    const u = adminUsers.find((x) => x.id === id);
+    if (!u) return;
+    const name = u.role === 'venue' ? (u.venue_name || u.full_name) : u.full_name;
+    if (u.blocked) {
+      if (!confirm(`Розблокувати «${name || 'акаунт'}»?`)) return;
+      const { error } = await sb.rpc('admin_set_block', { p_id: id, p_blocked: false });
+      if (error) throw error;
+      toast('Акаунт розблоковано');
+    } else {
+      const reason = prompt(`Заблокувати «${name || 'акаунт'}»?\n\nКористувача буде розлогінено, увійти він не зможе${u.role === 'venue' ? ', а відкриті зміни закладу скасуються' : ', а анкета зникне зі списку виконавців'}. Платежі й історія збережуться.\n\nПричина (необов’язково):`, '');
+      if (reason === null) return;
+      const { error } = await sb.rpc('admin_set_block', { p_id: id, p_blocked: true, p_reason: reason });
+      if (error) throw error;
+      toast('Акаунт заблоковано');
+    }
+    await route();
+  },
   audel: async ({ id }) => {
     const u = adminUsers.find((x) => x.id === id);
     if (!u) return;
@@ -1220,6 +1456,33 @@ const actions = {
     toast('Акаунт видалено');
     await route();
   },
+  shiftset: async ({ id, st }) => {
+    const s = adminShifts.find((x) => x.id === id);
+    if (st === 'cancelled' && !confirm(`Скасувати зміну «${s?.role || ''}» у «${s?.venue_name || ''}»?\n\nВиконавцям, які відгукнулись, прийде сповіщення.`)) return;
+    const { error } = await sb.rpc('admin_set_shift_status', { p_id: id, p_status: st });
+    if (error) throw error;
+    toast('Статус зміни оновлено');
+    await route();
+  },
+  shiftdel: async ({ id }) => {
+    const s = adminShifts.find((x) => x.id === id);
+    if (!confirm(`Видалити зміну «${s?.role || ''}» у «${s?.venue_name || ''}» назавжди?\n\nРазом із нею зникнуть відгуки виконавців. Дію не можна скасувати.`)) return;
+    const { error } = await sb.rpc('admin_delete_shift', { p_id: id });
+    if (error) throw error;
+    toast('Зміну видалено');
+    await route();
+  },
+  revdel: async ({ id }) => {
+    if (!confirm('Видалити цей відгук? Рейтинг виконавця буде перераховано. Дію не можна скасувати.')) return;
+    const { error } = await sb.rpc('admin_delete_review', { p_id: id });
+    if (error) throw error;
+    toast('Відгук видалено');
+    await route();
+  },
+  exportUsers: () => downloadCsv(`akaunty-${ymd(new Date())}.csv`, [['Тип', 'Ім’я', 'Заклад', 'Телефон', 'Пошта', 'Реєстрація', 'Останній вхід', 'Перевірений', 'Заблоковано'],
+    ...adminUsers.map((u) => [u.role === 'venue' ? 'Заклад' : 'Виконавець', u.full_name, u.venue_name, u.phone, u.email, u.created_at ? new Date(u.created_at).toLocaleString('uk-UA') : '', u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString('uk-UA') : '', u.role === 'worker' ? (u.verified ? 'так' : 'ні') : '', u.blocked ? 'так' : ''])]),
+  exportPay: () => downloadCsv(`platezhi-${ymd(new Date())}.csv`, [['Дата', 'Квитанція', 'Заклад', 'Виконавець', 'Сума, грн', 'Спосіб', 'Останні 4 цифри', 'Повернення'],
+    ...adminPay.unlocks.map((u) => [new Date(u.created_at).toLocaleString('uk-UA'), u.receipt, u.venue_name, u.worker_name, u.amount, PAY_METHODS[u.method] || u.method, u.last4, u.refund_status === 'approved' ? 'повернено' : u.refund_status === 'pending' ? 'очікує' : u.refund_status === 'rejected' ? 'відхилено' : ''])]),
   docDecide: async ({ id, st }) => {
     const { error } = await sb.rpc('admin_set_document_status', { p_doc: id, p_status: st });
     if (error) throw error;
@@ -1243,6 +1506,28 @@ const actions = {
 };
 
 const forms = {
+  async adminNote(fd) {
+    const { error } = await sb.rpc('admin_set_note', { p_id: fd.id, p_note: fd.note || '' });
+    if (error) throw error;
+    const u = adminUsers.find((x) => x.id === fd.id); if (u) u.has_note = !!fd.note.trim();
+    toast('Нотатку збережено');
+  },
+  async adminMsg(fd) {
+    const { error } = await sb.rpc('admin_broadcast', { p_audience: 'user', p_user: fd.id, p_text: fd.text });
+    if (error) throw error;
+    const ta = document.querySelector(`.au-card[data-uid="${fd.id}"] form[data-form="adminMsg"] textarea`); if (ta) ta.value = '';
+    toast('Сповіщення надіслано');
+  },
+  async adminBroadcast(fd) {
+    const { data: n, error: e1 } = await sb.rpc('admin_broadcast', { p_audience: fd.audience, p_user: null, p_text: fd.text, p_link: fd.link || null, p_dry: true });
+    if (e1) throw e1;
+    if (!n) throw new Error('Немає кому надсилати.');
+    if (!confirm(`Надіслати сповіщення ${n} отримувачам?\n\n«${fd.text}»\n\nПовернути надіслане не можна.`)) return;
+    const { data: sent, error } = await sb.rpc('admin_broadcast', { p_audience: fd.audience, p_user: null, p_text: fd.text, p_link: fd.link || null });
+    if (error) throw error;
+    const ta = document.getElementById('bc-text'); if (ta) { ta.value = ''; document.getElementById('bc-n').textContent = '0'; }
+    toast(`Надіслано: ${sent}`);
+  },
   async adminUser(fd) {
     const p = { full_name: fd.full_name, phone: fd.phone || '' };
     if (fd.role === 'venue') Object.assign(p, { venue_name: fd.venue_name, venue_type: fd.venue_type || '', venue_district: fd.venue_district || '', venue_address: fd.venue_address || '' });
@@ -1399,7 +1684,8 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.id === 'au-q') { au.q = t.value; drawAccounts(); return; }
+  if (t.dataset?.aq && ADRAW[t.dataset.aq]) { adq[t.dataset.aq] = t.value; ADRAW[t.dataset.aq](); return; }
+  if (t.id === 'bc-text') { const n = document.getElementById('bc-n'); if (n) n.textContent = t.value.length; return; }
   if (t.matches?.('.cardfields input[name="card"]')) t.value = t.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})/g, '$1 ').trim();
   if (t.matches?.('.cardfields input[name="exp"]')) { const d = t.value.replace(/\D/g, '').slice(0, 4); t.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; }
 });

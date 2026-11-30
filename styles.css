@@ -637,8 +637,30 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 /* admin: accounts */
 .au-bar{display:grid;gap:10px;margin:0 0 12px}
 .au-bar input[type=search]{width:100%;min-height:44px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit}
-.au-card{gap:12px}
+.au-card{display:grid;gap:12px}
 .au-form{margin-top:4px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:12px}
 .au-form[hidden]{display:none}
 .form .au-chk{display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600}
 .form .au-chk input{width:20px;height:20px;margin:0;accent-color:var(--brand);flex:none}
+
+/* admin v2 */
+.admin-tabs{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.admin-tabs .fchip{flex:none;white-space:nowrap}
+.admin-tabs .badge{margin-left:6px}
+.au-detail{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.au-detail[hidden]{display:none}
+.au-detail h4{margin:8px 0 0;font-size:.95rem}
+.au-detail .form{gap:8px}
+.ad-ul{margin:0;padding-left:18px;display:grid;gap:8px}
+.ad-ul .btn{margin-left:8px;padding:4px 10px;font-size:.8rem}
+.ad-warn{padding:10px 14px;border:1.5px solid var(--err);border-radius:12px;color:var(--err);background:#fff}
+a.todo{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;padding:14px 18px}
+a.todo b{font-size:1.5rem;min-width:2ch;color:var(--brand)}
+a.todo span{flex:1}
+a.todo i{font-style:normal;font-weight:800;color:var(--ink2)}
+.spark{display:flex;align-items:flex-end;gap:4px;height:64px;margin-top:10px}
+.spark i{flex:1;min-height:3px;background:var(--brand);border-radius:4px 4px 0 0;opacity:.85}
+.spark-x{display:flex;justify-content:space-between;font-size:.75rem;color:var(--ink2);margin-top:4px}
+.log-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:12px 16px}
+.log-row > div:last-child{white-space:nowrap}
+@media (max-width:560px){.log-row{flex-direction:column;gap:2px}}
