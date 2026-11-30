@@ -618,3 +618,8 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 
 .docs-safe { margin: 12px 0 0; line-height: 1.45; }
 
+
+/* live: варіант способу оплати за брендбуком monobank (один еквайринг) */
+.pay-opt { border: 1.5px solid var(--line); border-radius: 16px; background: #fff; padding: 4px 16px; }
+.pay-opt-row { display: flex; align-items: center; gap: 12px; min-height: 52px; font-weight: 700; cursor: default; }
+.pay-opt-row input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); flex: none; }

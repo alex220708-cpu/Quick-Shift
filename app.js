@@ -776,7 +776,8 @@ async function viewUnlock(my, params) {
     </div>
     <form class="card form paybox${live ? ' live' : ''}" data-form="unlock">
       <input type="hidden" name="w" value="${esc(id)}"><input type="hidden" name="s" value="${esc(sid || '')}">
-      ${live ? `<p class="muted small">Доступні Apple Pay та Google Pay. Оплата відбувається на захищеній сторінці monobank, після неї ви повернетесь сюди, і контакт відкриється.</p>` : ''}
+      ${live ? `<div class="pay-opt" role="radiogroup" aria-label="Спосіб оплати"><label class="pay-opt-row"><input type="radio" name="live_pm" checked><span>Оплата карткою (Google Pay, Apple Pay)</span></label></div>
+      <p class="muted small">Оплата відбувається на захищеній сторінці monobank, після неї ви повернетесь сюди, і контакт відкриється.</p>` : ''}
       <fieldset class="pm"${live ? ' hidden' : ''}><legend>Спосіб оплати</legend>
         <label><input type="radio" name="method" value="apple"><span><i class="pm-ico apple" aria-hidden="true"></i>Apple Pay</span></label>
         <label><input type="radio" name="method" value="google"><span><i class="pm-ico google" aria-hidden="true"></i>Google Pay</span></label>
