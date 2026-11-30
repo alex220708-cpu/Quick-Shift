@@ -143,7 +143,7 @@ async function loadProfile() {
 }
 
 const BASE_TITLE = 'Quick Shift: підробіток у кав’ярнях і ресторанах Львова. Зміни для HoReCa';
-const PAGE_TITLES = { how: 'Як це працює | Quick Shift', terms: 'Умови користування | Quick Shift', refund: 'Повернення коштів | Quick Shift', privacy: 'Політика конфіденційності | Quick Shift', login: 'Вхід | Quick Shift', forgot: 'Відновлення пароля | Quick Shift', signup: 'Реєстрація | Quick Shift' };
+const PAGE_TITLES = { about: 'Про нас і контакти | Quick Shift', how: 'Як це працює | Quick Shift', terms: 'Умови користування | Quick Shift', refund: 'Повернення коштів | Quick Shift', privacy: 'Політика конфіденційності | Quick Shift', login: 'Вхід | Quick Shift', forgot: 'Відновлення пароля | Quick Shift', signup: 'Реєстрація | Quick Shift' };
 function setSeo(path) {
   document.title = session ? 'Quick Shift' : PAGE_TITLES[path] || BASE_TITLE;
   const c = document.getElementById('canon');
@@ -169,6 +169,7 @@ async function route() {
     if (path === 'privacy') { renderNav(); return viewPrivacy(); }
     if (path === 'terms') { renderNav(); return viewTerms(); }
     if (path === 'refund') { renderNav(); return viewRefund(); }
+    if (path === 'about') { renderNav(); return viewAbout(); }
     if (path === 'home') {
       renderNav(); document.body.dataset.page = 'landing'; viewLanding();
       if (pendingScroll) { const id = pendingScroll; pendingScroll = null; setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); }
@@ -347,7 +348,7 @@ function viewTerms() {
       <li>Надавати достовірні дані й актуальні документи.</li>
       <li>Заклад використовує отримані контакти лише для пропозиції роботи конкретному виконавцю, не передає їх третім особам і не додає до розсилок.</li>
       <li>Заборонено обходити оплату, збирати анкети автоматично, публікувати неправдиві зміни, ображати чи залякувати інших користувачів.</li>
-      <li>Користувач має бути повнолітнім.</li>
+      <li>Користувачу має бути не менше 16 років.</li>
     </ul>
     <h2>7. Відгуки й рейтинг</h2>
     <p>Залишити відгук можуть сторони, між якими було відкрито контакт, після завершення зміни. Ми можемо видалити відгук, який містить образи, персональні дані третіх осіб або явно неправдиву інформацію.</p>
@@ -363,6 +364,28 @@ function viewTerms() {
     <p>ФОП ${esc(o.name)}<br>${esc(o.address)}<br>${esc(o.email)}</p>
     <h2>13. Зміни</h2>
     <p>Ми можемо змінювати умови. Нова редакція діє з моменту публікації на цій сторінці.</p>
+    </div></section>`);
+}
+
+function viewAbout() {
+  const o = OPERATOR;
+  show(`<section class="narrow legal"><h1 class="t-notify">Про нас і контакти</h1>
+    <div class="card legal-body">
+    <h2>Що таке Quick Shift</h2>
+    <p>Quick Shift — це сайт, який швидко зводить заклади харчування Львова з людьми, готовими вийти на зміну: офіціантами, барменами, кухарями, бариста. Заклад публікує зміну або обирає виконавця в анкетах, а ми допомагаємо знайти людину за хвилини, а не за дні.</p>
+    <h2>Як це працює</h2>
+    <ul>
+      <li><b>Виконавець</b> створює безкоштовний профіль, додає документи й обирає зміни поруч.</li>
+      <li><b>Заклад</b> бачить анкети та відгуки. Щоб зв’язатися з виконавцем, відкриває його контакт: ${UNLOCK_PRICE} грн один раз за кожного виконавця.</li>
+      <li>Ставку, графік і оплату праці заклад та виконавець узгоджують між собою напряму.</li>
+    </ul>
+    <p>Докладніше: <a href="#/how">як це працює</a>, <a href="#/terms">умови користування</a>, <a href="#/refund">повернення коштів</a>.</p>
+    <h2>Оплата</h2>
+    <p>Відкриття контакту можна оплатити карткою, через Apple Pay або Google Pay на захищеній сторінці monobank. Дані картки ми не отримуємо й не зберігаємо.</p>
+    <h2>Контакти</h2>
+    <p>Email: <a href="mailto:${esc(o.email)}">${esc(o.email)}</a><br>Місто: Львів. Питання про оплату, повернення, акаунт чи документи пишіть на цю адресу, ми відповідаємо на листи.</p>
+    <h2>Хто за цим стоїть</h2>
+    <p>Сайт належить ФОП ${esc(o.name)}.<br>Адреса реєстрації: ${esc(o.address)}</p>
     </div></section>`);
 }
 
