@@ -627,3 +627,9 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 .pay-logos img { height: 24px; width: auto; display: block; }
 .pay-note { display: flex; align-items: center; gap: 10px; }
 .pay-note img { height: 22px; width: auto; flex: none; }
+/* payment block: even vertical rhythm (all gaps = 14px from .card.form) */
+.card.form > .pay-note { margin: 0; align-items: center; font-size: 0.9rem; line-height: 1.4; }
+.pay-note img { height: 20px; }
+.paybox .terms { font-size: 0.9rem; margin: 0; }
+.paybox .paygo { margin: 0; }
+.paybox .pay-opt { margin: 0; }
