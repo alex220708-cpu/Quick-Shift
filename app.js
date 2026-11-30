@@ -970,7 +970,8 @@ async function viewProfile(my) {
     ${docRows || ''}
     <form class="dropzone" data-form="doc"><select name="kind">${Object.entries(DOC_KINDS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
       <label class="filepick"><span>+ Завантажити документ</span><small>PDF, JPG або PNG, до 10 МБ</small><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required></label>
-      <button class="btn ghost sm" type="submit">Надіслати</button></form></div>`;
+      <button class="btn ghost sm" type="submit">Надіслати</button></form>
+    <p class="muted small docs-safe">Документи зберігаються в закритому сховищі й ніде не публікуються. Їх бачите ви, адміністратор Quick Shift (для перевірки) і лише ті заклади, які відкрили ваш контакт. Ми не передаємо їх третім особам і не використовуємо для реклами. Файл обробляє автоматична перевірка, щоб розпізнати тип документа. Видалити документ можна будь-коли кнопкою «Видалити». Докладніше в <a href="#/privacy" target="_blank">політиці конфіденційності</a>.</p></div>`;
   show(`<section class="narrow"><h1>Профіль</h1>
     ${availCard(w.show_profile !== false)}
     <div class="card"><div class="actions">${pill(w.verified ? 'Перевірений' : 'Ще не перевірений', w.verified ? 'ok' : 'warn')}${w.rating_count ? pill(`★ ${Number(w.rating_avg).toFixed(1)} (${w.rating_count})`) : ''}${w.no_shows ? pill(`невиходів: ${w.no_shows}`, 'bad') : ''}<a class="btn ghost sm" href="#/views">Хто бачив мою анкету</a></div></div>

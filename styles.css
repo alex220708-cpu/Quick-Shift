@@ -615,3 +615,5 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 .paybox.live .paygo .g-mono, .paybox.live .paygo .g-apple, .paybox.live .paygo .g-google { display: none !important; }
 .paybox.live .paygo .g-card { display: inline !important; }
 [hidden] { display: none !important; }
+
+.docs-safe { margin: 12px 0 0; line-height: 1.45; }
