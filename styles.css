@@ -633,3 +633,12 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 .paybox .terms { font-size: 0.9rem; margin: 0; }
 .paybox .paygo { margin: 0; }
 .paybox .pay-opt { margin: 0; }
+
+/* admin: accounts */
+.au-bar{display:grid;gap:10px;margin:0 0 12px}
+.au-bar input[type=search]{width:100%;min-height:44px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit}
+.au-card{gap:12px}
+.au-form{margin-top:4px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:12px}
+.au-form[hidden]{display:none}
+.form .au-chk{display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600}
+.form .au-chk input{width:20px;height:20px;margin:0;accent-color:var(--brand);flex:none}
