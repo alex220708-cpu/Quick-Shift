@@ -623,3 +623,5 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 .pay-opt { border: 1.5px solid var(--line); border-radius: 16px; background: #fff; padding: 4px 16px; }
 .pay-opt-row { display: flex; align-items: center; gap: 12px; min-height: 52px; font-weight: 700; cursor: default; }
 .pay-opt-row input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); flex: none; }
+.pay-logos { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.pay-logos img { height: 24px; width: auto; display: block; }
