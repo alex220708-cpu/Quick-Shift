@@ -472,6 +472,21 @@ function viewLanding() {
     </div>
   </section>
 
+  <section id="pay" class="l-wrap">
+    <div class="l-card rv paydemo">
+      <div class="paydemo-t"><div class="l-eyebrow">Вартість і оплата</div>
+        <h3>${UNLOCK_PRICE} ₴ за один відкритий контакт</h3>
+        <p>Реєстрація, публікація змін і перегляд анкет безкоштовні. Для виконавців усе безкоштовно. Коли заклад обирає людину, він відкриває її контакт і сплачує ${UNLOCK_PRICE} ₴ один раз. Доступні Apple Pay та Google Pay, оплата відбувається на захищеній сторінці monobank.</p>
+        ${inn ? '' : '<a class="btn ghost" href="#/signup?role=venue">Створити акаунт закладу</a>'}</div>
+      <div class="paydemo-s" aria-label="Приклад екрана оплати">
+        <div class="muted small">Приклад екрана оплати в кабінеті закладу</div>
+        <div class="paydemo-row"><span>Відкриття контакту виконавця</span><b>${UNLOCK_PRICE} ₴</b></div>
+        <button class="btn brand paygo" type="button" disabled>Сплатити ${UNLOCK_PRICE} ₴</button>
+        <div class="muted small">Кнопка стає активною в кабінеті закладу після вибору виконавця.</div>
+      </div>
+    </div>
+  </section>
+
   <section class="l-faq">
     <h2 class="l-h2 rv" style="margin-bottom:24px">Питання та відповіді</h2>
     <div class="row rv"><b>Скільки коштує для закладу?</b><p>Публікація змін і перегляд анкет безкоштовні. Контакт виконавця відкривається за ${UNLOCK_PRICE} ₴, одноразово, лише за тих, хто вам підходить.</p></div>
