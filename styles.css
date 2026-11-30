@@ -618,12 +618,3 @@ button.diia img { height: 24px; width: 24px; border-radius: 6px; }
 
 .docs-safe { margin: 12px 0 0; line-height: 1.45; }
 
-/* landing: вартість і оплата */
-.paydemo { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; align-items: center; }
-.paydemo h3 { margin: 6px 0 10px; font-size: clamp(22px, 3vw, 30px); }
-.paydemo p { margin: 0 0 16px; }
-.paydemo-s { display: grid; gap: 12px; padding: 20px; background: #fff; border-radius: 20px; border: 1px solid rgba(42,26,16,.1); }
-.paydemo-row { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
-.paydemo-s .paygo[disabled] { opacity: .75; cursor: default; }
-.paydemo-s .paygo .g-apple, .paydemo-s .paygo .g-google, .paydemo-s .paygo .g-mono { display: none; }
-@media (max-width: 760px) { .paydemo { grid-template-columns: 1fr; gap: 20px; } }
