@@ -259,7 +259,7 @@ function viewPrivacy() {
     <h2>7. Безпека</h2>
     <p>Дані передаються через захищене з’єднання (HTTPS), доступ до таблиць обмежений правилами доступу на рівні бази даних, документи зберігаються у закритому сховищі. У разі витоку даних ми повідомимо вас і відповідні органи.</p>
     <h2>8. Вік</h2>
-    <p>Платформа призначена для осіб від 18 років.</p>
+    <p>Платформа призначена для осіб від 16 років.</p>
     <h2>9. Зміни</h2>
     <p>Ми можемо оновлювати політику. Нова редакція набирає чинності з моменту публікації на цій сторінці, дата зверху.</p>
     </div></section>`);
@@ -543,7 +543,7 @@ function viewAuth(mode, params) {
       <label>Телефон або Telegram<input name="phone" required autocomplete="tel"></label>` : ''}
       <label>Пошта<input type="email" name="email" required autocomplete="email"></label>
       <label>Пароль<input type="password" name="password" required minlength="8" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
-      ${signup ? '<p class="muted small">Виконавець: ваш телефон або Telegram прихований, його бачить лише заклад, який відкрив контакт.</p><label class="terms"><input type="checkbox" name="agree"><span>Мені є 18 років. Погоджуюсь з <a href="#/terms" target="_blank">умовами користування</a> і <a href="#/privacy" target="_blank">політикою конфіденційності</a>.</span></label>' : ''}
+      ${signup ? '<p class="muted small">Виконавець: ваш телефон або Telegram прихований, його бачить лише заклад, який відкрив контакт.</p><label class="terms"><input type="checkbox" name="agree"><span>Мені є 16 років. Погоджуюсь з <a href="#/terms" target="_blank">умовами користування</a> і <a href="#/privacy" target="_blank">політикою конфіденційності</a>.</span></label>' : ''}
       <button class="btn" type="submit">${signup ? 'Створити акаунт' : 'Увійти'}</button>
       ${signup ? '' : '<p class="muted small" style="margin:0"><a href="#/forgot">Забули пароль?</a></p>'}
     </form>
