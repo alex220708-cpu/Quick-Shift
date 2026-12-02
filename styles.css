@@ -803,3 +803,4 @@ html.route-vt::view-transition-old(tabs) { display: none; }
 html.route-vt::view-transition-new(tabs) { animation: none; }
 
 .tg-status { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.app-ctl { margin-top: 10px; }

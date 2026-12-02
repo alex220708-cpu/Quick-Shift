@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
@@ -25,13 +25,23 @@ let unread = 0;
 /* ---------- helpers ---------- */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n) => new Intl.NumberFormat('uk-UA').format(n);
-const dtf = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-const tf = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' });
+const KYIV = 'Europe/Kyiv';
+const dtf = new Intl.DateTimeFormat('uk-UA', { timeZone: KYIV, weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const tf = new Intl.DateTimeFormat('uk-UA', { timeZone: KYIV, hour: '2-digit', minute: '2-digit' });
 const when = (a, b) => `${dtf.format(new Date(a))} – ${tf.format(new Date(b))}`;
-const hoursOf = (s) => (new Date(s.ends_at) - new Date(s.starts_at)) / 36e5;
-const pay = (s) => `${num(s.hourly_rate)} грн/год · ≈ ${num(Math.round(s.hourly_rate * hoursOf(s)))} грн за зміну`;
 const isPast = (iso) => new Date(iso) < new Date();
-const ymd = (d) => d.toLocaleDateString('sv-SE');
+const ymd = (d) => d.toLocaleDateString('sv-SE', { timeZone: KYIV });
+const kyivMonth = (d) => ymd(new Date(d)).slice(0, 7);
+/* дата й час, введені за київським часом, у момент UTC (незалежно від поясу браузера) */
+function kyivToDate(dateStr, timeStr) {
+  const [y, mo, d] = dateStr.split('-').map(Number), [h, mi] = timeStr.split(':').map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const offset = (t) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: KYIV, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - t;
+  };
+  return new Date(guess - offset(guess - offset(guess)));
+}
 const options = (list, sel) => list.map((x) => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
 const pill = (text, kind = '') => `<span class="pill ${kind}">${esc(text)}</span>`;
 const money = (n) => `${num(Math.round(Number(n) * 100) / 100)} грн`;
@@ -50,14 +60,16 @@ function closePaySheet() { const el = document.getElementById('pay-sheet'); if (
 const luhn = (d) => { let sum = 0, alt = false; for (let i = d.length - 1; i >= 0; i--) { let n = +d[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt; } return sum % 10 === 0; };
 // З номера картки ми зберігаємо лише останні 4 цифри. Повний номер, термін дії та CVV нікуди не надсилаються.
 const last4 = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 13 && d.length <= 19 && luhn(d) ? d.slice(-4) : null; };
-const diiaBtn = (label) => `<button type="button" class="diia" data-action="diia">${label} <img src="assets/diia.png" alt="Дія"></button>`;
+const DIIA_READY = false;
+const diiaBtn = (label) => !DIIA_READY ? '' :  `<button type="button" class="diia" data-action="diia">${label} <img src="assets/diia.png" alt="Дія"></button>`;
 const sumHtml = (id, x) => `<div class="ai-sum" data-sum="${esc(id)}"><b>${x.ai ? '✦ AI-підсумок відгуків' : 'Відгуки'} · ${x.review_count}</b><span>${esc(x.summary)}</span></div>`;
 
 function human(err) {
   const m = String(err?.message || err || '');
   const map = [
     ['all slots are filled', 'Усі місця на цю зміну вже зайняті.'],
-    ['duplicate key', 'Ви вже відгукувались на цю зміну.'],
+    ['applications_', 'Ви вже відгукувались на цю зміну.'],
+    ['duplicate key', 'Такий запис уже існує.'],
     ['row-level security', 'Ця дія вам недоступна.'],
     ['Invalid login credentials', 'Неправильна пошта або пароль.'],
     ['User already registered', 'Ця пошта вже зареєстрована. Спробуйте увійти.'],
@@ -145,7 +157,7 @@ function renderNav() {
     const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#/admin?t=shifts': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/admin?t=pay': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=users': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
     const tab = (h, t, on, badge = '') => `<a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[h]}"/></svg><span>${t}</span>${badge}</a>`;
     const nb = unread ? `<b class="badge">${unread > 9 ? '9+' : unread}</b>` : '';
-    if ($tabs) $tabs.innerHTML = links.map(([h, t, set]) => tab(h, t.replace('Відкриті зміни', 'Зміни').replace('Мої відгуки', 'Відгуки').replace('Мої оплати', 'Оплати').replace('Повернення', 'Повернення'), isOn(h, set))).join('') + tab('#/notify', 'Події', cur === '#/notify', nb);
+    if ($tabs) $tabs.innerHTML = links.map(([h, t, set]) => tab(h, t.replace('Відкриті зміни', 'Зміни').replace('Мої відгуки', 'Відгуки').replace('Мої оплати', 'Оплати'), isOn(h, set))).join('') + tab('#/notify', 'Події', cur === '#/notify', nb);
     document.body.classList.add('has-tabs');
     html = links.map(([h, t, set]) => a(h, t, isOn(h, set), 'nav-main')).join('') + a('#/notify', bell, cur === '#/notify', 'nav-main') +
       `<a class="user-chip" href="${admin ? '#/admin' : venue ? '#/venue' : '#/profile'}" aria-label="${esc(first)}"><i>${esc(initial(first))}</i><span>${esc(first)}</span></a><button class="out" data-action="logout">Вийти</button>`;
@@ -248,7 +260,6 @@ async function route() {
 }
 
 /* ---------- privacy policy ---------- */
-// Заповніть реквізити перед запуском
 const OPERATOR = { name: 'Голубовський Олексій Любомирович', address: 'м. Київ, 01013, вул. Верхогляда Андрія, 14-А', email: 'quickshift.lviv@gmail.com' };
 const POLICY_DATE = '27 листопада 2026 р.';
 function viewPrivacy() {
@@ -327,7 +338,7 @@ function downloadCsv(name, rows) {
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 15000);
 }
 
 const adBar = (kind, ph, chips = [], extra = '') => `<div class="au-bar"><input type="search" data-aq="${kind}" placeholder="${esc(ph)}" value="${esc(adq[kind] || '')}" autocomplete="off" aria-label="${esc(ph)}">
@@ -407,7 +418,7 @@ async function viewAdmin(my, params) {
     const { data: ds, error } = await sb.from('documents').select('*').order('created_at', { ascending: false }).limit(100);
     if (error) throw error;
     const rank = { pending: 0, rejected: 1, verified: 2 };
-    ds.sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
+    (ds || []).sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
     const oids = [...new Set((ds || []).map((d) => d.owner_id))];
     const ps = oids.length ? (await sb.from('profiles').select('id, full_name').in('id', oids)).data || [] : [];
     const P = Object.fromEntries(ps.map((p) => [p.id, p.full_name]));
@@ -714,10 +725,10 @@ function viewLanding() {
       ${inn ? dash : '<a class="btn lg" href="#/signup?role=venue">Я заклад</a><a class="btn lg white" href="#/signup?role=worker">Шукаю зміну</a>'}
     </div>
     <div class="l-strip">
-    <div class="l-float w f1" aria-hidden="true"><b>Бариста</b><small>Центр · 18:00</small><strong>900 ₴</strong></div>
+    <div class="l-float w f1" aria-hidden="true"><b>Бариста</b><small>Галицький · 18:00</small><strong>900 ₴</strong></div>
     <div class="l-float o f2" aria-hidden="true"><b>Кухар</b><small>Личаків · 12:00</small><strong>1 100 ₴</strong></div>
     <div class="l-float k f3" aria-hidden="true"><b>Офіціант</b><small>Сихів · 19:00</small><strong>800 ₴</strong></div>
-    <div class="l-float w f4" aria-hidden="true"><b>Адміністратор</b><small>Замарстинів · 20:00</small><strong>1 000 ₴</strong></div>
+    <div class="l-float w f4" aria-hidden="true"><b>Адміністратор</b><small>Шевченківський · 20:00</small><strong>1 000 ₴</strong></div>
     </div>
     <button type="button" class="scroll-hint" data-action="scrollnext" aria-label="Прокрутити вниз"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </section>
@@ -831,7 +842,7 @@ function viewAuth(mode, params) {
   show(`
   <section class="narrow">
     <h1>${signup ? 'Реєстрація' : 'Вхід'}</h1>
-    <div class="card diia-card">${diiaBtn(signup ? 'Зареєструватись через' : 'Увійти через')}${signup ? '<p class="muted small">Ім’я та документи буде підставлено автоматично, заповнювати вручну не потрібно</p>' : ''}<div class="or"><span>${signup ? 'або заповніть вручну' : 'або з поштою'}</span></div></div>
+    ${DIIA_READY ? `<div class="card diia-card">${diiaBtn(signup ? 'Зареєструватись через' : 'Увійти через')}${signup ? '<p class="muted small">Ім’я та документи буде підставлено автоматично, заповнювати вручну не потрібно</p>' : ''}<div class="or"><span>${signup ? 'або заповніть вручну' : 'або з поштою'}</span></div></div>` : ''}
     <form class="card form" data-form="${mode}">
       ${signup ? `
       <fieldset class="seg"><legend>Хто ви?</legend>
@@ -985,7 +996,14 @@ async function viewVenue(my) {
     const apps = s.applications.filter((a) => a.status !== 'withdrawn');
     const open = s.status === 'open' && !isPast(s.starts_at);
     const past = isPast(s.ends_at);
-    const rows = apps.map((a) => byId[a.worker_id]).filter(Boolean).map((d) => `<div class="wk-row">${workerBlock(d, { shift: s.id, canReview: past, reviewed: reviewed.has(`${s.id}:${d.worker_id}`), sums })}</div>`).join('');
+    const rows = apps.filter((x) => byId[x.worker_id]).map((x) => {
+      const d = byId[x.worker_id];
+      const ctl = x.status === 'pending' && !past
+        ? `<div class="actions app-ctl"><button class="btn sm" data-action="acceptApp" data-id="${esc(x.id)}">Прийняти</button><button class="btn ghost sm" data-action="rejectApp" data-id="${esc(x.id)}">Відхилити</button></div>`
+        : x.status === 'accepted' ? `<div class="actions app-ctl">${pill('Ви прийняли відгук', 'ok')}</div>`
+        : x.status === 'rejected' ? `<div class="actions app-ctl">${pill('Відгук відхилено')}</div>` : '';
+      return `<div class="wk-row">${workerBlock(d, { shift: s.id, canReview: past, reviewed: reviewed.has(`${s.id}:${d.worker_id}`), sums })}${ctl}</div>`;
+    }).join('');
     return `<article class="card shift">
       <div class="shift-head"><div><h3>${esc(s.role)}</h3><div class="muted">${esc(when(s.starts_at, s.ends_at))}</div><div class="muted small">≈ ${esc(num(s.hourly_rate))} грн/год · умови й оплату узгоджуєте з виконавцем</div></div>
         <div class="actions">${pill(apps.length ? `${apps.length} ${apps.length === 1 ? 'відгук' : apps.length < 5 ? 'відгуки' : 'відгуків'}` : 'без відгуків')}${pill(SHIFT_STATUS[s.status] || s.status, s.status === 'open' ? 'warn' : s.status === 'cancelled' ? 'bad' : 'ok')}${open ? `<button class="btn danger sm" data-action="closeShift" data-id="${s.id}">Закрити</button>` : ''}</div></div>
@@ -1060,11 +1078,6 @@ async function viewUnlock(my, params) {
         <label><input type="radio" name="method" value="mono" checked><span><i class="pm-ico mono" aria-hidden="true"></i>monopay</span></label>
         <label><input type="radio" name="method" value="card"><span><i class="pm-ico cc" aria-hidden="true"></i>Картка</span></label>
       </fieldset>
-      <div class="cardfields"${live ? ' hidden' : ''}>
-        <label>Номер картки<input name="card" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23"></label>
-        <div class="grid"><label>Термін дії<input name="exp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/РР" maxlength="5"></label>
-        <label>CVV<input name="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" placeholder="•••" maxlength="4"></label></div>
-      </div>
       <label class="terms"><input type="checkbox" name="terms"><span>Погоджуюсь з <a href="#/terms" target="_blank">умовами сервісу (договір-оферта)</a> і <a href="#/refund" target="_blank">умовами повернення</a>. Розумію, що умови й оплату праці я узгоджую з виконавцем напряму.</span></label>
       <button class="btn brand paygo" type="submit"><span class="g-card">Сплатити ${money(UNLOCK_PRICE)}</span><span class="g-apple">Сплатити через Apple Pay</span><span class="g-google">Сплатити через Google Pay</span><span class="g-mono">Сплатити через monopay</span></button>
       ${live ? '' : '<p class="muted small testmode">Тестовий режим: кошти поки не списуються.</p>'}
@@ -1112,7 +1125,7 @@ async function viewContact(my, params) {
   if (my !== seq) return;
   if (!d) return message('Не знайдено', 'Такої анкети немає.');
   if (!d.unlocked) { location.hash = `#/unlock?w=${id}`; return; }
-  const u = (await sb.from('contact_unlocks').select('*').eq('worker_id', id).maybeSingle()).data || {};
+  const u = (await sb.from('contact_unlocks').select('*').eq('worker_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle()).data || {};
   const c = contactInfo(d.phone);
   const meta = [d.rating_count ? `★ ${Number(d.rating_avg).toFixed(1)} (${d.rating_count})` : 'нові на платформі', (d.skills || []).join(', '), d.district && d.district + ' р-н'].filter(Boolean).join(' · ');
   const copy = c.tel || c.tg || c.text || '';
@@ -1139,15 +1152,15 @@ async function viewPayments(my) {
   if (my !== seq) return;
   const byId = Object.fromEntries(dir.map((d) => [d.worker_id, d]));
   lastUnlocks = list.map((x) => ({ ...x, name: byId[x.worker_id]?.name || 'Виконавець', skills: (byId[x.worker_id]?.skills || []).join(', ') }));
-  const month = new Date().toISOString().slice(0, 7);
-  const spent = list.filter((x) => x.created_at.startsWith(month)).reduce((t, x) => t + Number(x.amount), 0);
+  const month = kyivMonth(new Date());
+  const spent = list.filter((x) => kyivMonth(x.created_at) === month).reduce((t, x) => t + Number(x.amount), 0);
   const last4v = list.find((x) => x.last4)?.last4 || profile.venue_last4;
   const RF_ST = { pending: ['Повернення розглядається', 'warn'], approved: ['Кошти повернуто', 'ok'], rejected: ['У поверненні відмовлено', ''] };
   const RF_REASON = { unreachable: 'Виконавець не відповідає', wrong_data: 'Дані в анкеті не відповідають дійсності', refused: 'Виконавець відмовився від співпраці', duplicate: 'Подвійне списання або технічна помилка', other: 'Інша причина' };
   const rows = lastUnlocks.map((x) => {
     const r = refunds[x.id];
     const canRefund = !r && Date.now() - new Date(x.created_at).getTime() < 72 * 36e5;
-    const st = r ? pill(RF_ST[r.status][0], RF_ST[r.status][1]) : pill('Оплачено', 'ok');
+    const st = r ? pill(...(RF_ST[r.status] || [r.status, ''])) : pill('Оплачено', 'ok');
     const form = canRefund ? `<details class="rf"><summary>Запросити повернення</summary><form class="form" data-form="refund"><input type="hidden" name="unlock" value="${esc(x.id)}">
         <label>Причина<select name="reason">${Object.entries(RF_REASON).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
         <label>Коментар (необов’язково)<textarea name="comment" rows="2" maxlength="500" placeholder="Що саме сталося: коли й скільки разів ви намагались зв’язатись"></textarea></label>
@@ -1241,7 +1254,7 @@ async function viewProfile(my) {
   const w = d || {};
   const docs = docsRes.data || [];
   const docRows = docs.map((x) => `<div class="doc"><div><strong>${esc(DOC_KINDS[x.kind] || x.kind)}</strong><div class="muted small">${esc(x.file_name)}${x.source === 'diia' ? ' · отримано з Дії' : ''}</div>${x.ai_note ? `<div class="small doc-note ${x.status === 'rejected' ? 'bad' : ''}">${esc(x.ai_note)}</div>` : ''}</div>
-    <div class="actions">${pill(...DOC_STATUS[x.status])}<button type="button" class="btn ghost sm" data-action="opendoc" data-path="${esc(x.file_path)}">Відкрити</button><button type="button" class="btn ghost sm" data-action="deldoc" data-id="${x.id}" data-path="${esc(x.file_path)}">Видалити</button></div></div>`).join('');
+    <div class="actions">${pill(...(DOC_STATUS[x.status] || [x.status, '']))}<button type="button" class="btn ghost sm" data-action="opendoc" data-path="${esc(x.file_path)}">Відкрити</button><button type="button" class="btn ghost sm" data-action="deldoc" data-id="${x.id}" data-path="${esc(x.file_path)}">Видалити</button></div></div>`).join('');
   const docsHtml = `<div class="docs"><h3>Документи</h3><p class="muted small">Заклади бачать, що документи імпортовано, але відкрити файли зможуть лише після того, як відкриють ваш контакт.</p>
     ${diiaBtn('Імпортувати документи з')}
     ${docRows || ''}
@@ -1358,27 +1371,17 @@ const actions = {
     toast(turnOn ? 'Анкету видно закладам' : 'Анкету приховано');
   },
   diia: () => toast('Вхід та документи через Дію з’являться найближчим часом.'),
-  exportPayments: () => {
-    const head = ['Дата', 'Виконавець', 'Навички', 'Сума', 'Квитанція'];
-    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = lastUnlocks.map((x) => [new Date(x.created_at).toLocaleString('uk-UA'), x.name, x.skills, x.amount, x.receipt]);
-    const csv = '﻿' + [head, ...rows].map((r) => r.map(q).join(';')).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'quick-shift-payments.csv';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  },
+  exportPayments: () => downloadCsv('quick-shift-payments.csv', [['Дата', 'Виконавець', 'Навички', 'Сума', 'Квитанція'],
+    ...lastUnlocks.map((x) => [new Date(x.created_at).toLocaleString('uk-UA', { timeZone: KYIV }), x.name, x.skills, x.amount, x.receipt])]),
   opendoc: async ({ path }) => {
     const { data, error } = await sb.storage.from('documents').createSignedUrl(path, 60);
     if (error) throw error;
     window.open(data.signedUrl, '_blank', 'noopener');
   },
   deldoc: async ({ id, path }) => {
-    const r = await sb.storage.from('documents').remove([path]);
-    if (r.error) throw r.error;
     const { error } = await sb.from('documents').delete().eq('id', id);
     if (error) throw error;
+    await sb.storage.from('documents').remove([path]);
     toast('Документ видалено');
     await route();
   },
@@ -1416,6 +1419,8 @@ const actions = {
     await route();
   },
   withdraw: ({ id }) => setApp(id, 'withdrawn', 'Відгук скасовано'),
+  acceptApp: ({ id }) => setApp(id, 'accepted', 'Відгук прийнято. Виконавець отримає сповіщення.'),
+  rejectApp: ({ id }) => setApp(id, 'rejected', 'Відгук відхилено'),
   refundDecide: async ({ id, st }, el) => {
     const note = el.closest('.card').querySelector('.rn')?.value || null;
     const r = await sb.functions.invoke('refund-unlock', { body: { id, st, note } });
@@ -1592,8 +1597,8 @@ const forms = {
     await route();
   },
   async shift(fd) {
-    const starts = new Date(`${fd.date}T${fd.start}`);
-    let ends = new Date(`${fd.date}T${fd.end}`);
+    const starts = kyivToDate(fd.date, fd.start);
+    let ends = kyivToDate(fd.date, fd.end);
     if (ends <= starts) ends = new Date(ends.getTime() + 864e5);
     if (starts <= new Date()) throw new Error('Початок зміни має бути в майбутньому.');
     const { error } = await sb.from('shifts').insert({
@@ -1614,19 +1619,12 @@ const forms = {
       location.href = pj.pageUrl;
       return;
     }
-    if (pay.error || pj.error) {
+    if (pay.error || pj.error || pj.live) {
       let msg = pj.error;
       try { if (!msg && pay.error?.context) msg = (await pay.error.context.json())?.error; } catch (_) { /* ignore */ }
-      if (msg) throw new Error(msg);
+      throw new Error(msg || 'Не вдалося створити платіж. Спробуйте ще раз за хвилину.');
     }
-    let l4 = null;
-    if (fd.method === 'card') {
-      l4 = last4(fd.card);
-      if (!l4) throw new Error('Перевірте номер картки.');
-      const m = /^(\d{2})\/(\d{2})$/.exec(fd.exp || '');
-      if (!m || +m[1] < 1 || +m[1] > 12 || new Date(2000 + +m[2], +m[1], 1) <= new Date()) throw new Error('Перевірте термін дії картки.');
-      if (!/^\d{3,4}$/.test(fd.cvv || '')) throw new Error('Перевірте CVV.');
-    }
+    const l4 = null;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const label = PAY_METHODS[fd.method] || 'картку';
     openPaySheet(`<div class="ring" aria-hidden="true"></div><h2>Підтверджуємо оплату</h2><p class="muted">${esc(fd.method === 'card' ? 'Перевіряємо картку' : 'Підтвердіть платіж у ' + label)}</p>
