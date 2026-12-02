@@ -801,3 +801,5 @@ html.route-vt::view-transition-new(app) { animation: vt-in 380ms var(--ease) 60m
 html.route-vt #tabs { view-transition-name: tabs; }
 html.route-vt::view-transition-old(tabs) { display: none; }
 html.route-vt::view-transition-new(tabs) { animation: none; }
+
+.tg-status { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

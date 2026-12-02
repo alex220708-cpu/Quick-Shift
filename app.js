@@ -1300,7 +1300,7 @@ async function viewNotify(my) {
     <div class="notes">${feed}</div>
     <h2 class="t-notify" style="margin:18px 0 0;font-size:22px">Отримувати в Telegram</h2>
     <div class="card form">
-      <p>${data.linked ? `${pill('Підключено', 'ok')} Усе важливе приходитиме вам у Telegram.` : 'Підключіть бота, щоб одразу дізнаватись про важливе:'}</p>
+      <p class="${data.linked ? 'tg-status' : ''}">${data.linked ? `${pill('Підключено', 'ok')}<span>Усе важливе приходитиме вам у Telegram.</span>` : 'Підключіть бота, щоб одразу дізнаватись про важливе:'}</p>
       <ul class="tg-list">${(profile.role === 'venue' ? TG_VENUE : TG_WORKER).map((t) => `<li>${t}</li>`).join('')}</ul>
       ${data.linked
         ? `<button class="btn ghost" data-action="tgoff">Відключити</button>`
