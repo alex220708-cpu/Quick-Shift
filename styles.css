@@ -750,3 +750,26 @@ html { scroll-behavior: smooth; }
 /* тема: біла кнопка лишається світлою при наведенні */
 :root[data-theme="dark"] .btn.white { background: #F5EFEA; border-color: #F5EFEA; color: #121110; }
 @media (hover: hover) and (pointer: fine) { :root[data-theme="dark"] .btn.white:hover { background: #F5EFEA; border-color: #F5EFEA; color: #121110; } }
+
+/* шапка на телефоні: кнопка теми не наїжджає на меню */
+.brand { min-width: 0; flex: 0 1 auto; }
+.brand .wm { min-width: 0; }
+.top-r nav, .top-r .theme-btn { flex: none; }
+@media (max-width: 640px) {
+  .top-r { gap: 6px; flex: none; }
+  .theme-btn { width: 36px; height: 36px; }
+  .theme-btn svg { width: 19px; height: 19px; }
+  .brand .wm { font-size: clamp(15px, 5.2vw, 20px); }
+  .brand .wm img { width: clamp(22px, 7vw, 28px); height: clamp(22px, 7vw, 28px); }
+  .brand .wm > span { overflow: hidden; text-overflow: clip; }
+  .top { gap: 6px; padding-right: 6px; }
+}
+@media (max-width: 360px) { .top { width: calc(100% - 16px); padding-left: 12px; } nav .btn.sm { padding: 8px 10px; font-size: 12.5px; } nav a[href="#/login"] { font-size: 13px; padding: 10px 4px; } }
+@media (max-width: 640px) {
+  .brand .wm { font-size: clamp(14px, 4.5vw, 18px); gap: 6px; }
+  .top nav { gap: 4px; }
+  .top nav .btn.sm { padding: 8px 12px; font-size: 13.5px; }
+  .top nav a[href="#/login"] { font-size: 13.5px; padding: 10px 6px; }
+}
+@media (max-width: 340px) { .top nav .btn.sm { padding: 8px 9px; font-size: 12.5px; } .brand .wm { font-size: 14px; } }
+@media (max-width: 340px) { .brand .wm > span { display: none; } }
