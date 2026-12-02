@@ -48,6 +48,7 @@
       if (!on) { prev = null; if (ind.parentNode) ind.remove(); tabs.classList.remove('has-ind'); return; }
       var tr = tabs.getBoundingClientRect(), r = on.getBoundingClientRect();
       if (!tr.width) return;
+      tabs.querySelectorAll('.tab-ind').forEach(function (x) { if (x !== ind) x.remove(); });
       if (ind.parentNode !== tabs) tabs.insertBefore(ind, tabs.firstChild);
       tabs.classList.add('has-ind');
       var to = { x: r.left - tr.left, w: r.width };
