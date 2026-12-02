@@ -746,3 +746,7 @@ html { scroll-behavior: smooth; }
   .chips .fchip, .skel, .shake, .brand img { animation: none !important; transition: none !important; }
   details::details-content { transition: none; }
 }
+
+/* тема: біла кнопка лишається світлою при наведенні */
+:root[data-theme="dark"] .btn.white { background: #F5EFEA; border-color: #F5EFEA; color: #121110; }
+@media (hover: hover) and (pointer: fine) { :root[data-theme="dark"] .btn.white:hover { background: #FFB68A; border-color: #FFB68A; color: #121110; } }
