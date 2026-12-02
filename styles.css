@@ -773,3 +773,14 @@ html { scroll-behavior: smooth; }
 }
 @media (max-width: 340px) { .top nav .btn.sm { padding: 8px 9px; font-size: 12.5px; } .brand .wm { font-size: 14px; } }
 @media (max-width: 340px) { .brand .wm > span { display: none; } }
+
+/* нижнє меню: більш округле, з рівними відступами */
+@media (max-width: 760px) {
+  :root { --tabh: 74px; }
+  body.has-tabs .tabs { left: 14px; right: 14px; padding: 8px; gap: 6px; border-radius: 999px; box-shadow: 0 14px 34px rgba(0, 0, 0, .14); }
+  :root[data-theme="dark"] body.has-tabs .tabs { box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+  .tabs a { border-radius: 999px; gap: 4px; padding: 0 4px; }
+  .tabs a.on { box-shadow: 0 6px 16px rgba(242, 106, 27, .35); }
+  .tabs a svg { width: 24px; height: 24px; }
+  .tabs .badge { top: 6px; left: 52%; }
+}
