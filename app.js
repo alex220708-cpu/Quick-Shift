@@ -753,7 +753,7 @@ function viewLanding() {
 }
 
 function viewHow() {
-  const step = (n, t, p, cls = '') => `<div class="hw-step rv${n === 2 ? ' s2' : n === 3 ? ' s3' : ''}"><div class="hw-num">${n}</div><div class="hw-card ${cls}"><h3>${t}</h3><p>${p}</p></div></div>`;
+  const step = (n, t, p, cls = '') => `<div class="hw-step rv${n === 2 ? ' s2' : n === 3 ? ' s3' : ''}"><div class="hw-card ${cls}"><div class="hw-num">${n}</div><h3>${t}</h3><p>${p}</p></div></div>`;
   show(`
   <section class="hw-hero">
     <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · робота на зміни на запит</div>
