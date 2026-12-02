@@ -707,10 +707,6 @@ a.todo i{font-style:normal;font-weight:800;color:var(--ink2)}
 .top nav a:not(.btn):not(.user-chip), .top nav .link { background: linear-gradient(var(--brand), var(--brand)) 0 100% / 0% 2px no-repeat; transition: background-size 260ms var(--ease), opacity 150ms ease; }
 @media (hover: hover) and (pointer: fine) { .top nav a:not(.btn):not(.user-chip):hover, .top nav .link:hover { background-size: 100% 2px; opacity: 1; } }
 
-/* головна кнопка: блик при наведенні */
-.btn.brand, .btn.sm.brand { background-image: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, .38) 50%, transparent 62%); background-size: 260% 100%; background-position: 130% 0; background-repeat: no-repeat; transition: background-position 0s, transform 160ms var(--ease), box-shadow 160ms var(--ease), filter 160ms ease, opacity 160ms ease; }
-@media (hover: hover) and (pointer: fine) { .btn.brand:hover, .btn.sm.brand:hover { background-position: -40% 0; transition: background-position 700ms var(--ease), transform 160ms var(--ease), box-shadow 160ms var(--ease), filter 160ms ease; } }
-
 /* логотип */
 .brand img, .wm img { transition: transform 420ms var(--ease); }
 @media (hover: hover) and (pointer: fine) { .brand:hover img { transform: rotate(-14deg) scale(1.08); } }
@@ -749,5 +745,4 @@ html { scroll-behavior: smooth; }
   html { scroll-behavior: auto; }
   .chips .fchip, .skel, .shake, .brand img { animation: none !important; transition: none !important; }
   details::details-content { transition: none; }
-  .btn.brand, .btn.sm.brand { transition: none; }
 }
