@@ -107,7 +107,7 @@ function toast(msg, bad = false) {
 }
 
 const show = (html) => { $app.innerHTML = html; };
-const loading = () => show('<p class="muted">Завантаження…</p>');
+const loading = () => show('<div class="skel-wrap" aria-busy="true" aria-label="Завантаження"><div class="skel h"></div><div class="skel"></div><div class="skel"></div></div>');
 const message = (title, text, href = '#/', label = 'На головну') => show(`<section class="narrow"><h1>${esc(title)}</h1><p class="muted">${esc(text)}</p><a class="btn ghost" href="${esc(href)}">${esc(label)}</a></section>`);
 
 /* ---------- navigation ---------- */
