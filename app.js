@@ -106,8 +106,19 @@ function toast(msg, bad = false) {
   toastTimer = setTimeout(() => ($toast.className = 'toast'), 4200);
 }
 
-const show = (html) => { $app.innerHTML = html; };
-const loading = () => show('<div class="skel-wrap" aria-busy="true" aria-label="Завантаження"><div class="skel h"></div><div class="skel"></div><div class="skel"></div></div>');
+const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let loadTimer = 0;
+const show = (html) => {
+  clearTimeout(loadTimer);
+  const swap = () => { $app.innerHTML = html; };
+  if (!document.startViewTransition || calmMotion.matches || !$app.firstElementChild) { swap(); return; }
+  const root = document.documentElement;
+  if (root.classList.contains('theme-vt')) { swap(); return; }
+  root.classList.add('route-vt');
+  const vt = document.startViewTransition(swap);
+  vt.finished.finally(() => root.classList.remove('route-vt'));
+};
+const loading = () => { clearTimeout(loadTimer); loadTimer = setTimeout(() => { $app.innerHTML = '<div class="skel-wrap" aria-busy="true" aria-label="Завантаження"><div class="skel h"></div><div class="skel"></div><div class="skel"></div></div>'; }, 220); };
 const message = (title, text, href = '#/', label = 'На головну') => show(`<section class="narrow"><h1>${esc(title)}</h1><p class="muted">${esc(text)}</p><a class="btn ghost" href="${esc(href)}">${esc(label)}</a></section>`);
 
 /* ---------- navigation ---------- */

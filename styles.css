@@ -500,7 +500,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shad
 .badge { animation: pill-in 300ms var(--ease) both; }
 
 /* перехід між екранами */
-body:not([data-page="landing"]) #app > * { animation: view-in 320ms var(--ease) both; }
+@supports not (view-transition-name: a) { body:not([data-page="landing"]) #app > * { animation: view-in 320ms var(--ease) both; } }
 body:not([data-page="landing"]) #app > *:nth-child(2) { animation-delay: 40ms; }
 body:not([data-page="landing"]) #app > *:nth-child(3) { animation-delay: 80ms; }
 body:not([data-page="landing"]) #app > *:nth-child(n+4) { animation-delay: 110ms; }
@@ -783,4 +783,18 @@ html { scroll-behavior: smooth; }
   .tabs a.on { box-shadow: 0 6px 16px rgba(242, 106, 27, .35); }
   .tabs a svg { width: 24px; height: 24px; }
   .tabs .badge { top: 6px; left: 52%; }
+}
+
+/* плавна зміна сторінки: старий вміст м'яко гасне, новий з'являється */
+html.route-vt #app { view-transition-name: app; }
+html.route-vt::view-transition-old(app) { animation: vt-out 180ms ease both; }
+html.route-vt::view-transition-new(app) { animation: vt-in 380ms var(--ease) 60ms both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* нижнє меню: оранжева плашка їде до нової вкладки */
+@media (max-width: 760px) {
+  body.has-tabs .tabs a { z-index: 1; }
+  body.has-tabs .tabs.has-ind a.on { background: transparent; box-shadow: none; }
+  .tab-ind { position: absolute; z-index: 0; top: 8px; bottom: 8px; left: 0; width: 0; border-radius: 999px; background: var(--brand); box-shadow: 0 6px 16px rgba(242, 106, 27, .35); pointer-events: none; }
 }

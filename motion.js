@@ -37,4 +37,35 @@
     app.querySelectorAll('.hw-sum:not([data-c])').forEach(function (el) { el.setAttribute('data-c', '1'); io.observe(el); });
   }
   if (app) { new MutationObserver(scan).observe(app, { childList: true }); scan(); }
+
+  /* нижнє меню: плашка плавно їде на нову вкладку */
+  var tabs = document.getElementById('tabs');
+  if (tabs) {
+    var prev = null, busy = false;
+    var place = function () {
+      if (busy) return;
+      var on = tabs.querySelector('a.on');
+      var old = tabs.querySelector('.tab-ind');
+      if (!on) { prev = null; if (old) old.remove(); tabs.classList.remove('has-ind'); return; }
+      busy = true;
+      var ind = old || document.createElement('div');
+      if (!old) { ind.className = 'tab-ind'; tabs.insertBefore(ind, tabs.firstChild); }
+      tabs.classList.add('has-ind');
+      var tr = tabs.getBoundingClientRect(), r = on.getBoundingClientRect();
+      var to = { x: r.left - tr.left, w: r.width };
+      if (!tr.width) { busy = false; return; }
+      ind.style.left = '0px'; ind.style.width = to.w + 'px';
+      var from = prev || to;
+      if (!calm.matches && prev && (prev.x !== to.x || prev.w !== to.w)) {
+        ind.animate([{ transform: 'translateX(' + from.x + 'px)', width: from.w + 'px' }, { transform: 'translateX(' + to.x + 'px)', width: to.w + 'px' }],
+          { duration: 420, easing: 'cubic-bezier(.34,1.3,.5,1)', fill: 'both' });
+      }
+      ind.style.transform = 'translateX(' + to.x + 'px)';
+      prev = to;
+      setTimeout(function () { busy = false; }, 0);
+    };
+    new MutationObserver(function () { requestAnimationFrame(place); }).observe(tabs, { childList: true });
+    window.addEventListener('resize', function () { prev = null; place(); });
+    place();
+  }
 })();
