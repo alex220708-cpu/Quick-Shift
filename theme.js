@@ -6,7 +6,7 @@
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   /* телефон: за замовчуванням світла тема, темну вмикають самі */
-  var phone = window.matchMedia('(max-width: 820px) and (pointer: coarse)');
+  var phone = window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-width: 1100px)');
   function fallback() { return phone.matches ? 'light' : (mq.matches ? 'dark' : 'light'); }
 
   function saved() { try { var v = localStorage.getItem(KEY); return v === 'dark' || v === 'light' ? v : null; } catch (e) { return null; } }
