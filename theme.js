@@ -1,12 +1,16 @@
-/* Тема сайту: за замовчуванням як у системі; вибір користувача зберігається і діє на всіх сторінках */
+/* Тема сайту: на комп'ютері за замовчуванням як у системі, на телефоні світла; вибір користувача зберігається і діє на всіх сторінках */
 (function () {
   var KEY = 'qs-theme';
   var root = document.documentElement;
   var mq = window.matchMedia('(prefers-color-scheme: dark)');
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  /* телефон: за замовчуванням світла тема, темну вмикають самі */
+  var phone = window.matchMedia('(max-width: 820px) and (pointer: coarse)');
+  function fallback() { return phone.matches ? 'light' : (mq.matches ? 'dark' : 'light'); }
+
   function saved() { try { var v = localStorage.getItem(KEY); return v === 'dark' || v === 'light' ? v : null; } catch (e) { return null; } }
-  function current() { return saved() || (mq.matches ? 'dark' : 'light'); }
+  function current() { return saved() || fallback(); }
 
   function paint(t) {
     root.setAttribute('data-theme', t);
@@ -54,7 +58,7 @@
   });
 
   /* поки користувач не вибрав сам — іде за системною темою */
-  var onSys = function () { if (!saved()) swap(current(), null); };
+  var onSys = function () { if (!saved() && !phone.matches) swap(current(), null); };
   if (mq.addEventListener) mq.addEventListener('change', onSys); else if (mq.addListener) mq.addListener(onSys);
 
   /* вибір у іншій вкладці */
