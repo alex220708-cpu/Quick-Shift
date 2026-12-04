@@ -148,13 +148,13 @@ function renderNav() {
       ? [['#/admin', 'Огляд', []], ['#/admin?t=users', 'Акаунти', []], ['#/admin?t=shifts', 'Зміни', []], ['#/admin?t=pay', 'Платежі', []]]
       : venue
       ? [['#/venue', 'Мої зміни', ['#/venue']], ['#/workers', 'Виконавці', ['#/workers', '#/unlock', '#/contact']], ['#/payments', 'Мої оплати', ['#/payments']]]
-      : [['#/shifts', 'Відкриті зміни', ['#/shifts']], ['#/my', 'Мої відгуки', ['#/my']], ['#/profile', 'Профіль', ['#/profile', '#/views']]];
+      : [['#/shifts', 'Відкриті зміни', ['#/shifts']], ['#/calendar', 'Календар', ['#/calendar']], ['#/my', 'Мої відгуки', ['#/my']], ['#/profile', 'Профіль', ['#/profile', '#/views']]];
     const bell = `Сповіщення${unread ? `<span class="badge">${unread > 9 ? '9+' : unread}</span>` : ''}`;
     const first = String(profile.full_name || '').split(' ')[0] || (admin ? 'Адмін' : venue ? 'Заклад' : 'Профіль');
     const aT = new URLSearchParams(location.hash.split('?')[1] || '').get('t') || 'overview';
     const aG = { overview: '#/admin', users: '#/admin?t=users', shifts: '#/admin?t=shifts', pay: '#/admin?t=pay', refunds: '#/admin?t=pay' };
     const isOn = (h, set) => admin ? (cur === '#/admin' || cur === '#/') && aG[aT] === h : set.includes(cur);
-    const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#/admin?t=shifts': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/admin?t=pay': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=users': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
+    const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/calendar': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#/admin?t=shifts': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/admin?t=pay': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=users': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
     const tab = (h, t, on, badge = '') => `<a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[h]}"/></svg><span>${t}</span>${badge}</a>`;
     const nb = unread ? `<b class="badge">${unread > 9 ? '9+' : unread}</b>` : '';
     if ($tabs) $tabs.innerHTML = links.map(([h, t, set]) => tab(h, t.replace('Відкриті зміни', 'Зміни').replace('Мої відгуки', 'Відгуки').replace('Мої оплати', 'Оплати'), isOn(h, set))).join('') + tab('#/notify', 'Події', cur === '#/notify', nb);
@@ -246,6 +246,7 @@ async function route() {
       return await viewVenue(my);
     }
     if (profile.role === 'worker') {
+      if (path === 'calendar') return await viewCalendar(my);
       if (path === 'my') return await viewMy(my);
       if (path === 'profile') return await viewProfile(my);
       if (path === 'views') return await viewViews(my);
@@ -759,6 +760,30 @@ function viewLanding() {
     </div>
   </section>
 
+  <section class="l-wrap">
+    <div class="l-eyebrow rv">Для виконавців</div>
+    <h2 class="l-h2 rv">Усе для зміни в одному місці</h2>
+    <div class="l-steps l-feat">
+      <div class="l-card rv"><h3>Пропозиції вам</h3><p>Оберіть ролі й райони, і стрічка покаже лише те, що підходить.</p></div>
+      <div class="l-card rv s2"><h3>Мій календар</h3><p>Усі зміни за днями: час, заклад, що мати з собою. Додайте в календар телефону з нагадуванням.</p></div>
+      <div class="l-card rv s3"><h3>Маршрут в один клік</h3><p>Від карточки зміни одразу до навігації до закладу.</p></div>
+    </div>
+  </section>
+
+  <section class="l-wrap">
+    <div class="l-eyebrow rv">Чим ми відрізняємось</div>
+    <h2 class="l-h2 rv">Прозоро, швидко й тільки про HoReCa</h2>
+    <div class="l-cmp rv" role="table">
+      <div class="r h" role="row"><span></span><b>Quick Shift</b><b>Агенції та універсальні сервіси</b></div>
+      <div class="r" role="row"><span>Ціна для закладу</span><b>${UNLOCK_PRICE} ₴ за контакт, одноразово</b><em>Зазвичай за запитом або відсоток</em></div>
+      <div class="r" role="row"><span>Для виконавця</span><b>Безкоштовно</b><em>Залежить від сервісу</em></div>
+      <div class="r" role="row"><span>Хто обирає людину</span><b>Заклад сам, з анкет і відгуків</b><em>Часто підбирає посередник</em></div>
+      <div class="r" role="row"><span>Фокус</span><b>Кав’ярні, ресторани, бари Львова</b><em>Усі сфери й міста</em></div>
+      <div class="r" role="row"><span>Старт</span><b>У браузері, без встановлення</b><em>Заявка або застосунок</em></div>
+      <div class="r" role="row"><span>Довіра</span><b>Документи, ШІ-перевірка, відгуки закладів</b><em>За правилами сервісу</em></div>
+    </div>
+  </section>
+
   <section class="l-faq">
     <h2 class="l-h2 rv" style="margin-bottom:24px">Питання та відповіді</h2>
     <div class="row rv"><b>Скільки коштує для закладу?</b><p>Публікація змін і перегляд анкет безкоштовні. Контакт виконавця відкривається за ${UNLOCK_PRICE} ₴, одноразово, лише за тих, хто вам підходить.</p></div>
@@ -1194,6 +1219,68 @@ const availCard = (on) => `<div class="card avail ${on ? 'on' : 'off'}">
     <span class="muted small">${on ? 'Заклади бачать вашу анкету (без контактів) і можуть запропонувати зміну.' : 'Заклади не бачать вашу анкету в списку. Ви можете відгукуватись на зміни.'}</span></div>
     <button type="button" class="tgl" role="switch" aria-checked="${on}" aria-label="Показувати анкету закладам" data-action="avail" data-on="${on}"><i></i></button></div>`;
 
+
+/* ---------- v2: персональна стрічка, календар, маршрут ---------- */
+const PREF_KEY = 'qs_prefs_v1';
+const loadPrefs = () => { try { const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return { roles: p.roles || [], districts: p.districts || [], only: p.only !== false }; } catch { return { roles: [], districts: [], only: true }; } };
+const savePrefs = (p) => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {} };
+const dayKey = (iso) => ymd(new Date(iso));
+function dayLabel(iso) {
+  const d = new Date(iso), t = new Date(); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - t) / 864e5);
+  if (diff === 0) return 'Сьогодні';
+  if (diff === 1) return 'Завтра';
+  return new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+}
+const mapsLink = (v) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(['Львів', v?.address || v?.name].filter(Boolean).join(', '));
+const needDocs = (role) => /Хостес|Адміністратор/.test(role) ? 'Документ особи (ID)' : 'Санітарна книжка і документ особи';
+const routeBtn = (v) => `<a class="btn ghost sm" href="${mapsLink(v)}" target="_blank" rel="noopener">Маршрут</a>`;
+function matchPrefs(s, p) {
+  const v = s.venues || {};
+  const roleOk = !p.roles.length || p.roles.includes(s.role);
+  const distOk = !p.districts.length || p.districts.includes(v.district);
+  return roleOk && distOk;
+}
+function prefsPanel(p) {
+  const chip = (kind, name, on) => `<button type="button" class="fchip${on ? ' on' : ''}" data-action="pref" data-kind="${kind}" data-v="${esc(name)}">${esc(name)}</button>`;
+  return `<div class="card prefs"><div class="prefs-head"><strong>Пропозиції вам</strong>
+      <button type="button" class="tgl" role="switch" aria-checked="${p.only}" aria-label="Показувати лише мої" data-action="pref-only" data-on="${p.only}"><i></i></button></div>
+    <p class="muted small">Оберіть ролі й райони, і ми покажемо зміни, що вам підходять. Налаштування зберігаються на цьому пристрої.</p>
+    <div class="muted small prefs-l">Ролі</div><div class="chips">${SHIFT_ROLES.map((r) => chip('roles', r, p.roles.includes(r))).join('')}</div>
+    <div class="muted small prefs-l">Райони</div><div class="chips">${DISTRICTS.map((r) => chip('districts', r, p.districts.includes(r))).join('')}</div></div>`;
+}
+function icsFor(s) {
+  const z = (iso) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const v = s.venues || {};
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Quick Shift//UK', 'BEGIN:VEVENT', `UID:${s.id}@quickshift.group`, `DTSTAMP:${z(new Date().toISOString())}`, `DTSTART:${z(s.starts_at)}`, `DTEND:${z(s.ends_at)}`,
+    `SUMMARY:${(s.role + ' · ' + (v.name || 'Quick Shift')).replace(/[,;]/g, ' ')}`, `LOCATION:${['Львів', v.address].filter(Boolean).join(' ').replace(/[,;]/g, ' ')}`, 'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:Зміна через 2 години', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
+  return lines.join('\r\n');
+}
+let FEED_CACHE = [];
+
+async function viewCalendar(my) {
+  const uid = session.user.id;
+  const ap = await sb.from('applications').select('*, shifts(*, venues(name, district, address, owner_id))').eq('worker_id', uid).in('status', ['pending', 'accepted']).order('created_at', { ascending: false });
+  if (ap.error) throw ap.error;
+  if (my !== seq) return;
+  const up = (ap.data || []).filter((a) => a.shifts && !isPast(a.shifts.ends_at)).sort((a, b) => new Date(a.shifts.starts_at) - new Date(b.shifts.starts_at));
+  FEED_CACHE = up.map((a) => a.shifts);
+  const groups = new Map();
+  up.forEach((a) => { const k = dayKey(a.shifts.starts_at); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); });
+  const hrs = up.reduce((n, a) => n + hoursOf(a.shifts), 0);
+  const html = [...groups.entries()].map(([k, list]) => `<h3 class="cal-day">${esc(dayLabel(list[0].shifts.starts_at))}</h3>` + list.map((a) => {
+    const s = a.shifts, v = s.venues || {};
+    return `<article class="card shift cal-item"><div class="shift-head"><div><h3>${esc(s.role)}</h3>
+      <div class="cal-time">${esc(tf.format(new Date(s.starts_at)))} – ${esc(tf.format(new Date(s.ends_at)))}</div>
+      <div class="muted small">${esc([v.name, v.district && v.district + ' р-н', v.address].filter(Boolean).join(' · '))}</div>
+      <div class="muted small">≈ ${esc(num(Math.round(s.hourly_rate * hoursOf(s))))} грн за зміну</div></div>
+      <div class="actions">${pill(APP_STATUS[a.status] || a.status, a.status === 'pending' ? 'warn' : 'ok')}${routeBtn(v)}<button class="btn ghost sm" data-action="ics" data-id="${s.id}">У календар</button></div></div>
+      <p class="muted small">Що мати з собою: ${esc(needDocs(s.role))}.</p></article>`;
+  }).join('')).join('');
+  show(`<div class="page-head"><h1>Мій календар</h1><p class="muted">Зміни, на які ви відгукнулись. ${up.length ? `Попереду: ${up.length} · ≈ ${Math.round(hrs * 10) / 10} год.` : ''}</p></div>
+    <div class="list">${html || '<div class="empty">Запланованих змін поки немає. <a href="#/shifts">Знайти зміну</a></div>'}</div>`);
+}
+
 async function viewFeed(my) {
   const uid = session.user.id;
   const [s, a, wd] = await Promise.all([
@@ -1204,16 +1291,29 @@ async function viewFeed(my) {
   if (s.error) throw s.error;
   if (my !== seq) return;
   const applied = new Map((a.data || []).map((x) => [x.shift_id, x.status]));
-  const cards = (s.data || []).map((x) => `<article class="card shift">
-      <div class="shift-head"><div><h3>${esc(x.role)}</h3>${shiftLine(x)}</div>
+  const prefs = loadPrefs();
+  const all = s.data || [];
+  FEED_CACHE = all;
+  const hasPrefs = prefs.roles.length || prefs.districts.length;
+  const list = prefs.only && hasPrefs ? all.filter((x) => matchPrefs(x, prefs)) : all;
+  const cards = list.map((x) => {
+    const v = x.venues || {};
+    const mine = hasPrefs && matchPrefs(x, prefs);
+    return `<article class="card shift">
+      <div class="shift-head"><div><h3>${esc(x.role)} ${mine ? '<span class="pill ok">Для вас</span>' : ''}</h3>
+        <div class="day-tag">${esc(dayLabel(x.starts_at))}</div>${shiftLine(x)}</div>
         <div class="actions">${pill(`місць: ${x.slots}`)}${applied.has(x.id)
           ? pill(APP_STATUS[applied.get(x.id)] || 'Ви відгукнулись', 'ok')
-          : `<button class="btn sm" data-action="apply" data-id="${x.id}">Відгукнутись</button>`}</div></div>
-      ${x.notes ? `<p class="muted small">${esc(x.notes)}</p>` : ''}</article>`).join('');
+          : `<button class="btn sm" data-action="apply" data-id="${x.id}">Відгукнутись</button>`}${routeBtn(v)}</div></div>
+      ${x.notes ? `<p class="muted small">${esc(x.notes)}</p>` : ''}
+      <p class="muted small need">Що потрібно: ${esc(needDocs(x.role))}. Ставка й оплата, напряму із закладом.</p></article>`;
+  }).join('');
+  const empty = all.length && !list.length ? 'За вашими налаштуваннями змін поки немає. Вимкніть фільтр «Пропозиції вам» або змініть райони.' : 'Відкритих змін поки немає. Заходьте пізніше.';
   show(`<div class="page-head"><h1>Відкриті зміни</h1><p class="muted">Львів. Відгукніться, і заклад побачить вашу анкету.</p></div>
     ${availCard(wd.data?.show_profile !== false)}
+    ${prefsPanel(prefs)}
     <div class="card note">Заклад побачить ваше ім’я, рейтинг, навички й досвід. Телефон і Telegram відкриються, лише якщо заклад обере вас і відкриє контакт. Для вас це безкоштовно.</div>
-    <div class="list">${cards || '<div class="empty">Відкритих змін поки немає. Заходьте пізніше.</div>'}</div>`);
+    <div class="list">${cards || `<div class="empty">${empty}</div>`}</div>`);
 }
 
 async function viewMy(my) {
@@ -1352,6 +1452,9 @@ async function setApp(id, status, ok) {
 
 let payTarget = '#/venue';
 const actions = {
+  pref: async (d) => { const p = loadPrefs(); const arr = p[d.kind]; const i = arr.indexOf(d.v); if (i >= 0) arr.splice(i, 1); else arr.push(d.v); savePrefs(p); route(); },
+  'pref-only': async (d) => { const p = loadPrefs(); p.only = d.on !== 'true'; savePrefs(p); route(); },
+  ics: async (d) => { const sh = FEED_CACHE.find((x) => x.id === d.id); if (!sh) return; const url = URL.createObjectURL(new Blob([icsFor(sh)], { type: 'text/calendar' })); const a = document.createElement('a'); a.href = url; a.download = 'quick-shift-zmina.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Зміну додано у файл календаря'); },
   avail: async (d, el) => {
     const turnOn = d.on !== 'true';
     const card = el.closest('.avail');
