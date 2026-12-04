@@ -1235,6 +1235,7 @@ const availCard = (on) => `<div class="card avail ${on ? 'on' : 'off'}">
 
 
 /* ---------- v2: персональна стрічка, календар, маршрут ---------- */
+const hoursOf = (s) => (new Date(s.ends_at) - new Date(s.starts_at)) / 36e5;
 const PREF_KEY = 'qs_prefs_v1';
 const loadPrefs = () => { try { const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return { roles: p.roles || [], districts: p.districts || [], only: p.only !== false }; } catch { return { roles: [], districts: [], only: true }; } };
 const savePrefs = (p) => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {} };
