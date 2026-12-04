@@ -1,4 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { renderMap, attachAddress, leaveMap } from './map.js?v=1';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -148,16 +149,16 @@ function renderNav() {
       ? [['#/admin', 'Огляд', []], ['#/admin?t=users', 'Акаунти', []], ['#/admin?t=shifts', 'Зміни', []], ['#/admin?t=pay', 'Платежі', []]]
       : venue
       ? [['#/venue', 'Мої зміни', ['#/venue']], ['#/workers', 'Виконавці', ['#/workers', '#/unlock', '#/contact']], ['#/payments', 'Мої оплати', ['#/payments']]]
-      : [['#/shifts', 'Відкриті зміни', ['#/shifts']], ['#/calendar', 'Календар', ['#/calendar']], ['#/my', 'Мої відгуки', ['#/my']], ['#/profile', 'Профіль', ['#/profile', '#/views']]];
+      : [['#/shifts', 'Відкриті зміни', ['#/shifts']], ['#/map', 'Карта', ['#/map']], ['#/calendar', 'Календар', ['#/calendar']], ['#/my', 'Мої відгуки', ['#/my']], ['#/profile', 'Профіль', ['#/profile', '#/views']]];
     const bell = `Сповіщення${unread ? `<span class="badge">${unread > 9 ? '9+' : unread}</span>` : ''}`;
     const first = String(profile.full_name || '').split(' ')[0] || (admin ? 'Адмін' : venue ? 'Заклад' : 'Профіль');
     const aT = new URLSearchParams(location.hash.split('?')[1] || '').get('t') || 'overview';
     const aG = { overview: '#/admin', users: '#/admin?t=users', shifts: '#/admin?t=shifts', pay: '#/admin?t=pay', refunds: '#/admin?t=pay' };
     const isOn = (h, set) => admin ? (cur === '#/admin' || cur === '#/') && aG[aT] === h : set.includes(cur);
-    const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/calendar': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#/admin?t=shifts': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/admin?t=pay': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=users': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
+    const ICO = { '#/venue': 'M4 7h16M4 12h16M4 17h10', '#/workers': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/payments': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/shifts': 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z', '#/my': 'M5 5h14v10H9l-4 4z', '#/calendar': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/map': 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14', '#/profile': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6', '#/admin': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', '#/admin?t=shifts': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', '#/admin?t=pay': 'M3 7h18v11H3zM3 11h18M7 15h3', '#/admin?t=refunds': 'M4 12a8 8 0 108-8M4 4v5h5', '#/admin?t=users': 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 19c0-3 3-5 6-5s6 2 6 5M17 8a2.5 2.5 0 010 5M18 14c2 .5 3 2 3 4', '#/admin?t=docs': 'M7 3h7l4 4v14H7zM14 3v4h4', '#/admin?t=stats': 'M5 20V10M12 20V4M19 20v-7', '#/notify': 'M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4' };
     const tab = (h, t, on, badge = '') => `<a href="${h}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[h]}"/></svg><span>${t}</span>${badge}</a>`;
     const nb = unread ? `<b class="badge">${unread > 9 ? '9+' : unread}</b>` : '';
-    if ($tabs) $tabs.innerHTML = links.map(([h, t, set]) => tab(h, t.replace('Відкриті зміни', 'Зміни').replace('Мої відгуки', 'Відгуки').replace('Мої оплати', 'Оплати'), isOn(h, set))).join('') + tab('#/notify', 'Події', cur === '#/notify', nb);
+    if ($tabs) $tabs.innerHTML = links.filter(([h]) => h !== '#/my').map(([h, t, set]) => tab(h, t.replace('Відкриті зміни', 'Зміни').replace('Мої відгуки', 'Відгуки').replace('Мої оплати', 'Оплати'), isOn(h, set))).join('') + tab('#/notify', 'Події', cur === '#/notify', nb);
     document.body.classList.add('has-tabs');
     html = links.map(([h, t, set]) => a(h, t, isOn(h, set), 'nav-main')).join('') + a('#/notify', bell, cur === '#/notify', 'nav-main') +
       `<a class="user-chip" href="${admin ? '#/admin' : venue ? '#/venue' : '#/profile'}" aria-label="${esc(first)}"><i>${esc(initial(first))}</i><span>${esc(first)}</span></a><button class="out" data-action="logout">Вийти</button>`;
@@ -198,6 +199,7 @@ function setSeo(path) {
 let recovery = false;   // користувач прийшов за посиланням «відновити пароль»
 async function route() {
   closePaySheet();
+  if (!(location.hash || '').startsWith('#/map')) leaveMap();
   const my = ++seq;
   document.body.dataset.page = '';
   if (!(location.hash || '').startsWith('#/notify')) prevHash = location.hash || '#/';
@@ -246,6 +248,7 @@ async function route() {
       return await viewVenue(my);
     }
     if (profile.role === 'worker') {
+      if (path === 'map') return await viewMap(my);
       if (path === 'calendar') return await viewCalendar(my);
       if (path === 'my') return await viewMy(my);
       if (path === 'profile') return await viewProfile(my);
@@ -1258,6 +1261,19 @@ function icsFor(s) {
 }
 let FEED_CACHE = [];
 
+
+async function viewMap(my) {
+  const uid = session.user.id;
+  const [s, a] = await Promise.all([
+    sb.from('shifts').select('*, venues(id, owner_id, name, venue_type, district, address, lat, lng)').eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at'),
+    sb.from('applications').select('shift_id, status').eq('worker_id', uid),
+  ]);
+  if (s.error) throw s.error;
+  if (my !== seq) return;
+  document.body.dataset.page = 'map';
+  await renderMap({ sb, uid, shifts: s.data || [], applied: new Map((a.data || []).map((x) => [x.shift_id, x.status])), num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: loadPrefs(), matchPrefs, toast }, show, my, (m) => m === seq);
+}
+
 async function viewCalendar(my) {
   const uid = session.user.id;
   const ap = await sb.from('applications').select('*, shifts(*, venues(name, district, address, owner_id))').eq('worker_id', uid).in('status', ['pending', 'accepted']).order('created_at', { ascending: false });
@@ -1694,7 +1710,7 @@ const forms = {
     else location.hash = '#/';
   },
   async venue(fd) {
-    const { error } = await sb.from('venues').insert({ owner_id: session.user.id, name: fd.name.trim(), venue_type: fd.venue_type, district: fd.district, address: fd.address.trim() });
+    const { error } = await sb.from('venues').insert({ owner_id: session.user.id, name: fd.name.trim(), venue_type: fd.venue_type, district: fd.district, address: fd.address.trim(), lat: fd.lat ? Number(fd.lat) : null, lng: fd.lng ? Number(fd.lng) : null });
     if (error) throw error;
     toast('Заклад збережено');
     await route();
@@ -1784,6 +1800,8 @@ const forms = {
     toast('Профіль збережено');
   },
 };
+
+document.addEventListener('focusin', (e) => { const t = e.target; if (t.matches?.('input[name="address"], input[name="venue_address"]')) attachAddress(t); });
 
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
