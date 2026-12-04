@@ -121,15 +121,23 @@ function toast(msg, bad = false) {
 
 const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let loadTimer = 0;
+let showTok = 0;   // кожен новий показ скасовує ще не застосовані попередні (інакше запізніла анімація затирає нову сторінку)
+// Показати HTML одразу, без анімації. Скасовує відкладені покази.
+const showNow = (html) => { clearTimeout(loadTimer); showTok++; $app.innerHTML = html; };
+// Показати HTML з анімацією переходу. Promise виконується, коли HTML уже в DOM (або показ скасовано).
 const show = (html) => {
   clearTimeout(loadTimer);
-  const swap = () => { $app.innerHTML = html; };
-  if (!document.startViewTransition || calmMotion.matches || !$app.firstElementChild) { swap(); return; }
+  const tok = ++showTok;
+  let applied = false;
+  const swap = () => { if (applied || tok !== showTok) return; applied = true; $app.innerHTML = html; };
   const root = document.documentElement;
-  if (root.classList.contains('theme-vt')) { swap(); return; }
+  if (!document.startViewTransition || calmMotion.matches || !$app.firstElementChild || document.hidden || root.classList.contains('theme-vt')) { swap(); return Promise.resolve(); }
   root.classList.add('route-vt');
-  const vt = document.startViewTransition(swap);
-  vt.finished.finally(() => root.classList.remove('route-vt'));
+  let vt;
+  try { vt = document.startViewTransition(swap); } catch { swap(); root.classList.remove('route-vt'); return Promise.resolve(); }
+  vt.finished.catch(() => {}).finally(() => root.classList.remove('route-vt'));
+  // updateCallbackDone виконується навіть якщо анімацію перервано; на випадок збою підстрахуємось.
+  return vt.updateCallbackDone.catch(() => {}).then(swap);
 };
 const loading = () => { clearTimeout(loadTimer); loadTimer = setTimeout(() => { $app.innerHTML = '<div class="skel-wrap" aria-busy="true" aria-label="Завантаження"><div class="skel h"></div><div class="skel"></div><div class="skel"></div></div>'; }, 220); };
 const message = (title, text, href = '#/', label = 'На головну') => show(`<section class="narrow"><h1>${esc(title)}</h1><p class="muted">${esc(text)}</p><a class="btn ghost" href="${esc(href)}">${esc(label)}</a></section>`);
@@ -718,7 +726,7 @@ function viewRefund() {
 function viewLanding() {
   const inn = !!session;
   const dash = '<a class="btn lg" href="#/">Мій кабінет</a>';
-  show(`
+  const shown = show(`
   <section class="l-hero">
     <div class="l-pill l-in"><span class="l-dot"></span>Львів · HoReCa · робота на зміни за потреби</div>
     <h1 class="l-h1">
@@ -808,13 +816,14 @@ function viewLanding() {
       ${inn ? '<a class="btn brand lg" href="#/">Мій кабінет</a>' : '<a class="btn brand lg" href="#/signup">Зареєструватись</a>'}
     </div>
   </section>`);
-  const my = seq; // show() може підміняти DOM із затримкою (view transition), тому шукаємо блок після неї
-  setTimeout(() => {
+  const my = seq;
+  shown.then(() => {   // show() підміняє DOM після анімації переходу, тому шукаємо блок карти лише після неї
+    if (my !== seq) return;
     const lm = document.getElementById('lmap-box');
-    if (!lm || my !== seq) return;
+    if (!lm) return;
     const go = () => viewMap(my, { into: 'lmap-box' }).catch(() => { const t = document.getElementById('lmap-box'); if (t) t.innerHTML = '<div class="empty">Карту не вдалося завантажити.</div>'; });
     if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '300px' }); io.observe(lm); } else go();
-  }, 450);
+  });
 }
 
 function viewHow() {
@@ -1298,7 +1307,7 @@ async function viewMap(my, opts = {}) {
   if (!opts.into) document.body.dataset.page = 'map';
   const target = opts.into ? () => document.getElementById(opts.into) : null;
   await renderMap({ sb, uid, mode: worker ? 'worker' : session ? 'view' : 'guest', embed: !!opts.into, shifts, applied, num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: worker ? loadPrefs() : { roles: [], districts: [], only: false }, matchPrefs, toast },
-    opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : (html) => { clearTimeout(loadTimer); $app.innerHTML = html; }, my, (m) => m === seq);
+    opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : showNow, my, (m) => m === seq);
 }
 
 async function viewCalendar(my) {
