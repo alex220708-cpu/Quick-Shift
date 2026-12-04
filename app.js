@@ -258,6 +258,7 @@ async function route() {
     if (profile.role === 'admin') return await viewAdmin(my, params);
     return message('Невідома роль', 'Зверніться до підтримки.');
   } catch (err) {
+    console.error('route', err);
     if (my !== seq) return;
     show(`<section class="narrow"><h1>Не вдалося завантажити</h1><p class="muted">${esc(human(err))}</p><button class="btn" data-action="reload">Спробувати ще раз</button></section>`);
   }
