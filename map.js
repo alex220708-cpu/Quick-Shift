@@ -146,13 +146,11 @@ export async function renderMap(ctx, show, my, isCurrent) {
   map.attributionControl.setPrefix(false);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   const dark = () => document.documentElement.dataset.theme === 'dark';
-  let tiles;
-  const setTiles = () => {
-    tiles?.remove();
-    tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark() ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`, { subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap · © CARTO' }).addTo(map);
-  };
-  setTiles();
-  const mo = new MutationObserver(setTiles); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  // Плитки OpenStreetMap без ключа. Темна тема робиться фільтром, світла м'яко тонується під наш персик.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  const tint = () => { mapEl.dataset.theme = dark() ? 'dark' : 'light'; };
+  tint();
+  const mo = new MutationObserver(tint); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const layer = L.layerGroup().addTo(map);
   let userMark = null;
 

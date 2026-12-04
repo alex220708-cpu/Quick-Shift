@@ -923,3 +923,6 @@ body[data-page="map"] main { max-width: 1320px; gap: 14px; padding-top: 22px; pa
 .ac-hint { margin-top: 6px; display: block; }
 .ac-hint.ok { color: #2E9E6B; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .pin, .pin.cl, .mp-it, .mp-card.in, .mp-intro, .ac-list { animation: none !important; } .pin.hot::after, .live-dot::after, .me::after { animation: none; } }
+
+.mp-map[data-theme="light"] .leaflet-tile-pane { filter: saturate(.8) sepia(.14) brightness(1.03); }
+.mp-map[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.55); }
