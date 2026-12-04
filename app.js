@@ -1294,7 +1294,7 @@ async function viewMap(my, opts = {}) {
   if (!opts.into) document.body.dataset.page = 'map';
   const target = opts.into ? () => document.getElementById(opts.into) : null;
   await renderMap({ sb, uid, mode: worker ? 'worker' : session ? 'view' : 'guest', embed: !!opts.into, shifts, applied, num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: worker ? loadPrefs() : { roles: [], districts: [], only: false }, matchPrefs, toast },
-    opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : show, my, (m) => m === seq);
+    opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : (html) => { clearTimeout(loadTimer); $app.innerHTML = html; }, my, (m) => m === seq);
 }
 
 async function viewCalendar(my) {
