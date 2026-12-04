@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { renderMap, attachAddress, leaveMap } from './map.js?v=3';
+import { renderMap, attachAddress, leaveMap } from './map.js?v=4';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -165,7 +165,7 @@ function renderNav() {
   } else {
     if ($tabs) $tabs.innerHTML = '';
     document.body.classList.remove('has-tabs');
-    html = a('#/how', 'Як це працює', cur === '#/how', 'nav-hide') +
+    html = a('#/map', 'Карта змін', cur === '#/map', '') + a('#/how', 'Як це працює', cur === '#/how', 'nav-hide') +
       `<a href="#/" class="nav-hide" data-action="go" data-to="venue">Закладам</a><a href="#/" class="nav-hide" data-action="go" data-to="worker">Виконавцям</a>` +
       a('#/login', 'Увійти', cur === '#/login') + `<a class="btn sm brand join" href="#/signup">Реєстрація</a>`;
   }
@@ -222,6 +222,7 @@ async function route() {
       return;
     }
     if (path === 'how') { renderNav(); document.body.dataset.page = 'landing'; return viewHow(); }
+    if (path === 'map') { renderNav(); return await viewMap(my); }
     if (!session) {
       renderNav();
       if (path === 'login') return viewAuth('login', params);
@@ -248,7 +249,6 @@ async function route() {
       return await viewVenue(my);
     }
     if (profile.role === 'worker') {
-      if (path === 'map') return await viewMap(my);
       if (path === 'calendar') return await viewCalendar(my);
       if (path === 'my') return await viewMy(my);
       if (path === 'profile') return await viewProfile(my);
@@ -763,6 +763,13 @@ function viewLanding() {
     </div>
   </section>
 
+  <section id="lmap" class="l-wrap">
+    <div class="l-eyebrow rv">Карта змін</div>
+    <h2 class="l-h2 rv">Подивіться, де шукають людей просто зараз</h2>
+    <div id="lmap-box" class="rv"></div>
+    <p style="margin-top:18px"><a class="btn ghost" href="#/map">Відкрити карту на весь екран</a></p>
+  </section>
+
   <section class="l-wrap">
     <div class="l-eyebrow rv">Для виконавців</div>
     <h2 class="l-h2 rv">Усе для зміни в одному місці</h2>
@@ -800,6 +807,9 @@ function viewLanding() {
       ${inn ? '<a class="btn brand lg" href="#/">Мій кабінет</a>' : '<a class="btn brand lg" href="#/signup">Зареєструватись</a>'}
     </div>
   </section>`);
+  const lm = document.getElementById('lmap-box');
+  if (lm) { const my = seq; const go = () => viewMap(my, { into: 'lmap-box' }).catch(() => { lm.innerHTML = '<div class="empty">Карту не вдалося завантажити.</div>'; });
+    if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '300px' }); io.observe(lm); } else go(); }
 }
 
 function viewHow() {
@@ -1262,16 +1272,27 @@ function icsFor(s) {
 let FEED_CACHE = [];
 
 
-async function viewMap(my) {
-  const uid = session.user.id;
-  const [s, a] = await Promise.all([
-    sb.from('shifts').select('*, venues(id, owner_id, name, venue_type, district, address, lat, lng)').eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at'),
-    sb.from('applications').select('shift_id, status').eq('worker_id', uid),
-  ]);
-  if (s.error) throw s.error;
+async function viewMap(my, opts = {}) {
+  const worker = !!session && profile?.role === 'worker';
+  const uid = session?.user?.id || null;
+  let shifts, applied = new Map();
+  if (session) {
+    const [s, a] = await Promise.all([
+      sb.from('shifts').select('*, venues(id, owner_id, name, venue_type, district, address, lat, lng)').eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at'),
+      worker ? sb.from('applications').select('shift_id, status').eq('worker_id', uid) : Promise.resolve({ data: [] }),
+    ]);
+    if (s.error) throw s.error;
+    shifts = s.data || []; applied = new Map((a.data || []).map((x) => [x.shift_id, x.status]));
+  } else {
+    const { data, error } = await sb.rpc('public_map_shifts');
+    if (error) throw error;
+    shifts = (data || []).map((r) => ({ id: r.id, role: r.role, starts_at: r.starts_at, ends_at: r.ends_at, hourly_rate: r.hourly_rate, slots: r.slots, notes: '', venues: { id: r.venue_id, name: r.venue_name, venue_type: r.venue_type, district: r.district, address: r.address, lat: r.lat, lng: r.lng } }));
+  }
   if (my !== seq) return;
-  document.body.dataset.page = 'map';
-  await renderMap({ sb, uid, shifts: s.data || [], applied: new Map((a.data || []).map((x) => [x.shift_id, x.status])), num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: loadPrefs(), matchPrefs, toast }, show, my, (m) => m === seq);
+  if (!opts.into) document.body.dataset.page = 'map';
+  const target = opts.into ? () => document.getElementById(opts.into) : null;
+  await renderMap({ sb, uid, mode: worker ? 'worker' : session ? 'view' : 'guest', embed: !!opts.into, shifts, applied, num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: worker ? loadPrefs() : { roles: [], districts: [], only: false }, matchPrefs, toast },
+    opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : show, my, (m) => m === seq);
 }
 
 async function viewCalendar(my) {

@@ -926,3 +926,7 @@ body[data-page="map"] main { max-width: 1320px; gap: 14px; padding-top: 22px; pa
 
 .mp-map[data-theme="light"] .leaflet-tile-pane { filter: saturate(.8) sepia(.14) brightness(1.03); }
 .mp-map[data-theme="dark"] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.55); }
+.mp.embed .mp-mapwrap { height: 62dvh; min-height: 420px; }
+@media (min-width: 960px) { .mp.embed .mp-grid { grid-template-columns: minmax(0, 1fr) 380px; } .mp.embed .mp-mapwrap, .mp.embed .mp-side { height: 600px; max-height: 600px; min-height: 0; } }
+.mp.embed .mp-top { margin-bottom: 4px; }
+.mp-guest-cta { text-align: center; }

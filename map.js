@@ -120,16 +120,16 @@ export async function renderMap(ctx, show, my, isCurrent) {
 
   const roles = [...new Set(shifts.map((s) => s.role))];
   const st = { day: 'all', role: 'all', mine: false, near: null, sel: null, hover: null };
-  const hasPrefs = ctx.prefs.roles.length || ctx.prefs.districts.length;
+  const hasPrefs = ctx.mode === 'worker' && (ctx.prefs.roles.length || ctx.prefs.districts.length);
   const seen = (() => { try { return localStorage.getItem('qs_map_intro') === '1'; } catch { return true; } })();
 
-  show(`<section class="mp" id="mp">
+  show(`<section class="mp${ctx.embed ? ' embed' : ''}" id="mp">
     <div class="mp-top">
-      <div class="mp-title"><h1>Карта змін</h1>
+      <div class="mp-title">${ctx.embed ? '' : '<h1>Карта змін</h1>'}
         <p class="muted"><span class="live-dot"></span><span id="mp-count">0</span> <span id="mp-count-l">змін</span> у закладах Львова. Кожна мітка це заклад, який шукає людину.</p></div>
       <div class="mp-chips" id="mp-chips"></div>
     </div>
-    ${seen ? '' : `<div class="mp-intro" id="mp-intro"><div><b>Як користуватись картою</b><p>Мітка з ціною це зміна в закладі. Натисніть на неї, щоб побачити час, оплату й відгукнутись. Кнопка «Біля мене» покаже найближчі.</p></div><button type="button" class="mp-x" id="mp-intro-x" aria-label="Закрити">×</button></div>`}
+    ${seen || ctx.embed ? '' : `<div class="mp-intro" id="mp-intro"><div><b>Як користуватись картою</b><p>Мітка з ціною це зміна в закладі. Натисніть на неї, щоб побачити час, оплату й відгукнутись. Кнопка «Біля мене» покаже найближчі.</p></div><button type="button" class="mp-x" id="mp-intro-x" aria-label="Закрити">×</button></div>`}
     <div class="mp-grid">
       <div class="mp-mapwrap"><div id="mp-map" class="mp-map" aria-label="Карта змін у Львові"></div>
         <div class="mp-ctl"><button type="button" class="mp-fab" id="mp-near" aria-label="Біля мене"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Біля мене</span></button>
@@ -181,7 +181,7 @@ export async function renderMap(ctx, show, my, isCurrent) {
       <div class="muted small">${esc([v.name, v.district && v.district + ' р-н', v.address].filter(Boolean).join(' · '))}</div>
       ${d != null ? `<div class="mp-dist">${fmtKm(d)} від вас</div>` : ''}
       ${o.full ? `${s.notes ? `<p class="muted small">${esc(s.notes)}</p>` : ''}<p class="muted small">Що потрібно: ${esc(needDocs(s.role))}.</p>` : ''}
-      <div class="mp-act">${a ? `<span class="pill ok">Ви відгукнулись</span>` : `<button class="btn sm" data-action="apply" data-id="${s.id}">Відгукнутись</button>`}
+      <div class="mp-act">${ctx.mode === 'guest' ? `<a class="btn sm" href="#/signup?role=worker">Відгукнутись</a>` : ctx.mode === 'view' ? '' : a ? `<span class="pill ok">Ви відгукнулись</span>` : `<button class="btn sm" data-action="apply" data-id="${s.id}">Відгукнутись</button>`}
         <a class="btn ghost sm" href="${mapsLink(v)}" target="_blank" rel="noopener">Маршрут</a><span class="pill">місць: ${s.slots}</span></div></article>`;
   };
 
