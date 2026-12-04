@@ -17,14 +17,14 @@ function labelOf(p) {
   return { value: line || p.name || '', title: p.name && p.name !== street ? p.name : '', sub: [p.district || p.suburb, p.city].filter(Boolean).join(', ') };
 }
 export async function searchAddress(q, signal) {
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(/львів|lviv/i.test(q) ? q : q + ' Львів')}&limit=7&lat=${LVIV[0]}&lon=${LVIV[1]}&bbox=${BBOX}`;
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(/львів|lviv/i.test(q) ? q : q + ' Львів')}&limit=7&lat=${LVIV[0]}&lon=${LVIV[1]}&bbox=${BBOX}&lang=default`;
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error('geo');
   const j = await r.json();
   return (j.features || []).filter((f) => f.geometry?.coordinates).map((f) => {
     const l = labelOf(f.properties || {});
     return { ...l, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], type: f.properties?.type || '' };
-  }).filter((x) => x.value);
+  }).filter((x) => x.value).filter((x, i, a) => a.findIndex((y) => y.value === x.value && y.title === x.title) === i).slice(0, 6);
 }
 
 /* ---------- автозаповнення адреси у формах ---------- */
