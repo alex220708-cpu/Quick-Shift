@@ -808,9 +808,13 @@ function viewLanding() {
       ${inn ? '<a class="btn brand lg" href="#/">Мій кабінет</a>' : '<a class="btn brand lg" href="#/signup">Зареєструватись</a>'}
     </div>
   </section>`);
-  const lm = document.getElementById('lmap-box');
-  if (lm) { const my = seq; const go = () => viewMap(my, { into: 'lmap-box' }).catch(() => { lm.innerHTML = '<div class="empty">Карту не вдалося завантажити.</div>'; });
-    if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '300px' }); io.observe(lm); } else go(); }
+  const my = seq; // show() може підміняти DOM із затримкою (view transition), тому шукаємо блок після неї
+  setTimeout(() => {
+    const lm = document.getElementById('lmap-box');
+    if (!lm || my !== seq) return;
+    const go = () => viewMap(my, { into: 'lmap-box' }).catch(() => { const t = document.getElementById('lmap-box'); if (t) t.innerHTML = '<div class="empty">Карту не вдалося завантажити.</div>'; });
+    if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '300px' }); io.observe(lm); } else go();
+  }, 450);
 }
 
 function viewHow() {
