@@ -135,6 +135,7 @@ const show = (html) => {
   root.classList.add('route-vt');
   let vt;
   try { vt = document.startViewTransition(swap); } catch { swap(); root.classList.remove('route-vt'); return Promise.resolve(); }
+  vt.ready.catch(() => {});   // перерваний перехід (нова сторінка раніше, ніж закінчилась анімація) не помилка
   vt.finished.catch(() => {}).finally(() => root.classList.remove('route-vt'));
   // updateCallbackDone виконується навіть якщо анімацію перервано; на випадок збою підстрахуємось.
   return vt.updateCallbackDone.catch(() => {}).then(swap);
