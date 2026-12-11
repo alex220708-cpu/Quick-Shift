@@ -174,7 +174,7 @@ function renderNav() {
   } else {
     if ($tabs) $tabs.innerHTML = '';
     document.body.classList.remove('has-tabs');
-    html = a('#/map', 'Карта змін', cur === '#/map', '') + a('#/how', 'Як це працює', cur === '#/how', 'nav-hide') +
+    html = a('#/how', 'Як це працює', cur === '#/how', 'nav-hide') +
       `<a href="#/" class="nav-hide" data-action="go" data-to="venue">Закладам</a><a href="#/" class="nav-hide" data-action="go" data-to="worker">Виконавцям</a>` +
       a('#/login', 'Увійти', cur === '#/login') + `<a class="btn sm brand join" href="#/signup">Реєстрація</a>`;
   }
