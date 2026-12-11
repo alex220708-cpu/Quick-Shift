@@ -930,3 +930,13 @@ body[data-page="map"] main { max-width: 1320px; gap: 14px; padding-top: 22px; pa
 @media (min-width: 960px) { .mp.embed .mp-grid { grid-template-columns: minmax(0, 1fr) 380px; } .mp.embed .mp-mapwrap, .mp.embed .mp-side { height: 600px; max-height: 600px; min-height: 0; } }
 .mp.embed .mp-top { margin-bottom: 4px; }
 .mp-guest-cta { text-align: center; }
+
+/* кнопка карти на лендингу */
+.l-mapbtn{display:flex;align-items:center;gap:14px;width:fit-content;max-width:calc(100% - 32px);margin:20px auto 0;padding:12px 22px 12px 16px;border-radius:999px;background:var(--surface,#fff);color:var(--ink,#2A1A10);border:1.5px solid rgba(242,106,27,.45);text-decoration:none;text-align:left;box-shadow:0 10px 30px rgba(242,106,27,.14);transition:transform .2s,box-shadow .2s,border-color .2s}
+.l-mapbtn:hover{transform:translateY(-2px);border-color:#F26A1B;box-shadow:0 14px 36px rgba(242,106,27,.24)}
+.l-mapbtn svg{flex:none;width:40px;height:40px;padding:9px;border-radius:50%;background:#F26A1B;color:#fff}
+.l-mapbtn span{display:flex;flex-direction:column;min-width:0}
+.l-mapbtn b{font-size:16px;font-weight:700}
+.l-mapbtn small{font-size:13px;opacity:.7;line-height:1.3}
+.l-mapbtn i{font-style:normal;font-weight:700;color:#F26A1B;font-size:20px;transition:transform .2s}
+.l-mapbtn:hover i{transform:translateX(4px)}
