@@ -208,6 +208,7 @@ function setSeo(path) {
 let recovery = false;   // користувач прийшов за посиланням «відновити пароль»
 async function route() {
   closePaySheet();
+  clearInterval(supportTimer);
   if (!(location.hash || '').startsWith('#/map')) leaveMap();
   const my = ++seq;
   document.body.dataset.page = '';
@@ -249,6 +250,7 @@ async function route() {
     if (!profile) return message('Профіль не знайдено', 'Спробуйте вийти й зареєструватись знову.');
     loading();
     if (path === 'notify') return await viewNotify(my);
+    if (path === 'support') return await viewSupport(my);
     if (profile.role === 'venue') {
       if (path === 'workers') return await viewWorkers(my);
       if (path === 'unlock') return await viewUnlock(my, params);
@@ -327,7 +329,7 @@ function viewPrivacy() {
 
 /* ---------- admin ---------- */
 const RF_REASONS = { unreachable: 'Виконавець не відповідає', wrong_data: 'Дані в анкеті неправдиві', refused: 'Виконавець відмовився', duplicate: 'Подвійне списання або помилка', other: 'Інша причина' };
-const ADMIN_TABS = [['overview', 'Огляд'], ['refunds', 'Повернення'], ['users', 'Акаунти'], ['shifts', 'Зміни'], ['pay', 'Платежі'], ['reviews', 'Відгуки'], ['docs', 'Документи'], ['broadcast', 'Розсилка'], ['log', 'Журнал']];
+const ADMIN_TABS = [['overview', 'Огляд'], ['refunds', 'Повернення'], ['users', 'Акаунти'], ['shifts', 'Зміни'], ['pay', 'Платежі'], ['reviews', 'Відгуки'], ['docs', 'Документи'], ['support', 'Підтримка'], ['broadcast', 'Розсилка'], ['log', 'Журнал']];
 const LOG_LABELS = {
   account_edit: 'Акаунт відредаговано', account_delete: 'Акаунт видалено', block: 'Акаунт заблоковано', unblock: 'Акаунт розблоковано',
   doc_verified: 'Документ підтверджено', doc_rejected: 'Документ відхилено', doc_pending: 'Документ повернено на перевірку',
@@ -442,6 +444,19 @@ async function viewAdmin(my, params) {
       <div class="actions">${d.file_path ? `<button class="btn ghost sm" data-action="opendoc" data-path="${esc(d.file_path)}">Переглянути файл</button>` : ''}
       <button class="btn sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="verified">Підтвердити</button>
       <button class="btn ghost sm" data-action="docDecide" data-id="${esc(d.id)}" data-st="rejected">Відхилити</button></div></div>`).join('') || '<div class="empty">Документів ще немає.</div>'}</div>`;
+  } else if (tab === 'support') {
+    const uid2 = params.get('u');
+    if (uid2) {
+      const [{ data: msgs, error: me }, { data: pr }] = await Promise.all([sb.from('support_messages').select('*').eq('user_id', uid2).order('created_at'), sb.from('profiles').select('full_name, phone, role').eq('id', uid2).maybeSingle()]);
+      if (me) throw me;
+      body = `<p><a href="#/admin?t=support">← Усі розмови</a></p><h2>${esc(pr?.full_name || 'Користувач')}</h2><p class="muted small">${esc([pr?.role === 'venue' ? 'Заклад' : pr?.role === 'worker' ? 'Виконавець' : pr?.role, pr?.phone].filter(Boolean).join(' · '))}</p>
+        <div class="sup-box"><div class="sup-list" id="sup-list" data-admin="1">${supportBubbles(msgs || [], true)}</div>
+        <form class="sup-form" data-form="adminSupport"><input type="hidden" name="user_id" value="${esc(uid2)}"><textarea name="body" rows="2" maxlength="2000" placeholder="Відповідь користувачу" required></textarea><button class="btn" type="submit">Надіслати</button></form></div>`;
+    } else {
+      const { data: th, error: te } = await sb.rpc('admin_support_threads');
+      if (te) throw te;
+      body = `<h2>Чат підтримки</h2><div class="list">${(th || []).map((x) => `<a class="card sup-th" href="#/admin?t=support&u=${esc(x.user_id)}"><div class="shift-head"><div><h3>${esc(x.name)}</h3><div class="muted small">${esc(x.role === 'venue' ? 'Заклад' : x.role === 'worker' ? 'Виконавець' : x.role || '')} · ${esc(dtf.format(new Date(x.last_at)))}</div><p class="muted small">${x.last_from_admin ? 'Ви: ' : ''}${esc(String(x.last_body).slice(0, 140))}</p></div>${x.last_from_admin ? pill('Відповіли', 'ok') : pill('Чекає відповіді', 'warn')}</div></a>`).join('') || '<div class="empty">Повідомлень від користувачів поки немає.</div>'}</div>`;
+    }
   } else if (tab === 'broadcast') {
     body = `<h2>Розсилка сповіщень</h2><p class="muted">Повідомлення з’явиться у розділі «Події» на сайті, а у кого підключено Telegram, прийде й туди. Заблокованим акаунтам розсилка не йде. Надіслане повернути не можна.</p>
       <form class="form card" data-form="adminBroadcast">
@@ -1015,7 +1030,7 @@ async function viewVenue(my) {
   if (!venues.length) return show(venueSetupHtml());
   const venue = venues[0];
   const [sh, rv] = await Promise.all([
-    sb.from('shifts').select('*, applications(id, status, worker_id)').eq('venue_id', venue.id).order('starts_at', { ascending: false }),
+    sb.from('shifts').select('*, applications(id, status, worker_id, checked_in_at, checked_out_at)').eq('venue_id', venue.id).order('starts_at', { ascending: false }),
     sb.from('reviews').select('shift_id, subject_id').eq('author_id', uid),
   ]);
   if (sh.error) throw sh.error;
@@ -1054,7 +1069,8 @@ async function viewVenue(my) {
       const d = byId[x.worker_id];
       const ctl = x.status === 'pending' && !past
         ? `<div class="actions app-ctl"><button class="btn sm" data-action="acceptApp" data-id="${esc(x.id)}">Прийняти</button><button class="btn ghost sm" data-action="rejectApp" data-id="${esc(x.id)}">Відхилити</button></div>`
-        : x.status === 'accepted' ? `<div class="actions app-ctl">${pill('Ви прийняли відгук', 'ok')}</div>`
+        : x.status === 'accepted' ? `<div class="actions app-ctl">${pill('Ви прийняли відгук', 'ok')}</div>${attendVenue(x, s)}`
+        : x.status === 'completed' || x.status === 'no_show' ? attendVenue(x, s)
         : x.status === 'rejected' ? `<div class="actions app-ctl">${pill('Відгук відхилено')}</div>` : '';
       return `<div class="wk-row">${workerBlock(d, { shift: s.id, canReview: past, reviewed: reviewed.has(`${s.id}:${d.worker_id}`), sums })}${ctl}</div>`;
     }).join('');
@@ -1328,7 +1344,7 @@ async function viewCalendar(my) {
       <div class="cal-time">${esc(tf.format(new Date(s.starts_at)))} – ${esc(tf.format(new Date(s.ends_at)))}</div>
       <div class="muted small">${esc([v.name, v.district && v.district + ' р-н', v.address].filter(Boolean).join(' · '))}</div>
       <div class="muted small">≈ ${esc(num(Math.round(s.hourly_rate * hoursOf(s))))} грн за зміну</div></div>
-      <div class="actions">${pill(APP_STATUS[a.status] || a.status, a.status === 'pending' ? 'warn' : 'ok')}${routeBtn(v)}<button class="btn ghost sm" data-action="ics" data-id="${s.id}">У календар</button></div></div>
+      <div class="actions">${pill(APP_STATUS[a.status] || a.status, a.status === 'pending' ? 'warn' : 'ok')}${routeBtn(v)}<button class="btn ghost sm" data-action="ics" data-id="${s.id}">У календар</button>${attendWorker(a, s)}</div></div>
       <p class="muted small">Що мати з собою: ${esc(needDocs(s.role))}.</p></article>`;
   }).join('')).join('');
   show(`<div class="page-head"><h1>Мій календар</h1><p class="muted">Зміни, на які ви відгукнулись. ${up.length ? `Попереду: ${up.length} · ≈ ${Math.round(hrs * 10) / 10} год.` : ''}</p></div>
@@ -1388,6 +1404,7 @@ async function viewMy(my) {
     let actions = '';
     if (a.status === 'pending' && !isPast(s.starts_at)) actions += `<button class="btn ghost sm" data-action="withdraw" data-id="${a.id}">Скасувати відгук</button>`;
     if (owner && isOpen && isPast(s.ends_at) && !reviewed.has(`${s.id}:${owner}`)) actions += reviewBox(s.id, owner, 'Оцінити заклад');
+    actions += attendWorker(a, s);
     const st = isOpen ? pill('Заклад відкрив ваш контакт', 'ok') : pill(APP_STATUS[a.status] || a.status, a.status === 'withdrawn' || a.status === 'rejected' ? '' : 'warn');
     return `<article class="card shift"><div class="shift-head"><div><h3>${esc(s.role)}</h3>${shiftLine(s)}</div>
       <div class="actions">${st}${actions}</div></div>
@@ -1427,7 +1444,8 @@ async function viewProfile(my) {
       <label>Досвід<textarea name="experience" maxlength="1000" placeholder="Де працювали і скільки">${esc(w.experience)}</textarea></label>
       <button class="btn" type="submit">Зберегти</button>
     </form>
-    <div class="card">${docsHtml}</div></section>`);
+    <div class="card">${docsHtml}</div>
+    <div class="card note sup-cta"><div><b>Потрібна допомога?</b><div class="muted small">Напишіть у підтримку, ми відповімо на сайті.</div></div><a class="btn sm" href="#/support">Написати</a></div></section>`);
 }
 
 async function viewViews(my) {
@@ -1444,6 +1462,34 @@ async function viewViews(my) {
     </div>
     <div class="card ledger"><h3>Заклади</h3>${rows || '<p class="muted">Поки ніхто не відкривав ваш контакт. Заповніть профіль і документи, і відгукуйтесь на зміни.</p>'}</div>
     <div class="card note"><span class="muted">Виконавці користуються Quick Shift безкоштовно. Ваш телефон бачить лише заклад, який відкрив контакт.</span></div>`);
+}
+
+/* ---------- чат підтримки ---------- */
+let supportTimer = null;
+function supportBubbles(msgs, admin) {
+  if (!msgs.length) return `<div class="empty">${admin ? 'Повідомлень ще немає.' : 'Напишіть нам, і ми відповімо тут. Зазвичай протягом робочого дня.'}</div>`;
+  return msgs.map((m) => {
+    const mine = admin ? m.from_admin : !m.from_admin;
+    return `<div class="sup-msg${mine ? ' me' : ''}"><div class="sup-b">${esc(m.body).replace(/\n/g, '<br>')}</div><span class="muted small">${m.from_admin ? 'Підтримка · ' : ''}${esc(dtf.format(new Date(m.created_at)))}</span></div>`;
+  }).join('');
+}
+async function viewSupport(my) {
+  const uid = session.user.id;
+  const load = async () => { const { data, error } = await sb.from('support_messages').select('*').eq('user_id', uid).order('created_at'); if (error) throw error; return data || []; };
+  const msgs = await load();
+  if (my !== seq) return;
+  show(`<section class="narrow"><h1>Підтримка</h1><p class="muted">Питання про зміни, оплату чи акаунт? Напишіть, ми відповімо тут, а також надішлемо сповіщення.</p>
+    <div class="sup-box"><div class="sup-list" id="sup-list">${supportBubbles(msgs, false)}</div>
+    <form class="sup-form" data-form="support"><textarea name="body" rows="2" maxlength="2000" placeholder="Ваше повідомлення" required></textarea><button class="btn" type="submit">Надіслати</button></form></div></section>`);
+  const list = document.getElementById('sup-list'); if (list) list.scrollTop = list.scrollHeight;
+  let last = msgs.length;
+  supportTimer = setInterval(async () => {
+    try {
+      const l = document.getElementById('sup-list'); if (!l || my !== seq) return clearInterval(supportTimer);
+      const m = await load(); if (m.length === last) return;
+      last = m.length; l.innerHTML = supportBubbles(m, false); l.scrollTop = l.scrollHeight;
+    } catch { /* повторимо за наступним тактом */ }
+  }, 8000);
 }
 
 const BOT = 'Quickshift_bot';
@@ -1465,6 +1511,7 @@ async function viewNotify(my) {
   if ((items || []).some((n) => !n.read_at)) { await sb.rpc('mark_notifications_read'); unread = 0; renderNav(); }
   show(`<section class="narrow"><h1>Сповіщення</h1>
     <div class="notes">${feed}</div>
+    <div class="card note sup-cta"><div><b>Потрібна допомога?</b><div class="muted small">Напишіть у підтримку, ми відповімо на сайті.</div></div><a class="btn sm" href="#/support">Написати</a></div>
     <h2 class="t-notify" style="margin:18px 0 0;font-size:22px">Отримувати в Telegram</h2>
     <div class="card form">
       <p class="${data.linked ? 'tg-status' : ''}">${data.linked ? `${pill('Підключено', 'ok')}<span>Усе важливе приходитиме вам у Telegram.</span>` : 'Підключіть бота, щоб одразу дізнаватись про важливе:'}</p>
@@ -1497,6 +1544,27 @@ function tgSuccess() {
 }
 
 /* ---------- actions & forms ---------- */
+
+/* ---------- підтвердження виходу на зміну ---------- */
+const hm = (iso) => tf.format(new Date(iso));
+function attendWorker(a, sh) {
+  if (a.status !== 'accepted') return '';
+  const start = new Date(sh.starts_at).getTime(), now = Date.now();
+  if (a.checked_out_at) return `<div class="attend ok">Зміну завершено о ${esc(hm(a.checked_out_at))}. Заклад підтвердить відпрацьований час.</div>`;
+  if (a.checked_in_at) return `<div class="attend ok">Ви на місці з ${esc(hm(a.checked_in_at))}</div><button class="btn sm" data-action="checkout" data-id="${a.id}">Завершив зміну</button>`;
+  if (now > start - 60 * 6e4 && now < new Date(sh.ends_at).getTime() + 6 * 36e5) return `<button class="btn sm" data-action="checkin" data-id="${a.id}">Я на місці</button>`;
+  if (now <= start - 60 * 6e4) return `<div class="attend">Кнопка «Я на місці» з’явиться за годину до початку</div>`;
+  return '';
+}
+function attendVenue(a, sh) {
+  if (a.status === 'completed') return `<div class="attend ok">Зміну відпрацьовано${a.checked_in_at ? ` · прийшов(ла) о ${esc(hm(a.checked_in_at))}` : ''}${a.checked_out_at ? `, пішов(ла) о ${esc(hm(a.checked_out_at))}` : ''}</div>`;
+  if (a.status === 'no_show') return `<div class="attend bad">Позначено: не вийшов(ла)</div>`;
+  if (a.status !== 'accepted') return '';
+  const started = new Date(sh.starts_at) < new Date();
+  const info = a.checked_out_at ? `Завершив(ла) о ${hm(a.checked_out_at)}` : a.checked_in_at ? `На місці з ${hm(a.checked_in_at)}` : started ? 'Ще не відмітився(лась)' : '';
+  return `${info ? `<div class="attend${a.checked_in_at ? ' ok' : ''}">${esc(info)}</div>` : ''}${started ? `<div class="actions app-ctl"><button class="btn sm" data-action="appDone" data-id="${a.id}">Відпрацював(ла)</button><button class="btn ghost sm" data-action="appNoShow" data-id="${a.id}">Не вийшов(ла)</button></div>` : ''}`;
+}
+
 async function setApp(id, status, ok) {
   const { error } = await sb.from('applications').update({ status }).eq('id', id);
   if (error) throw error;
@@ -1575,6 +1643,10 @@ const actions = {
     toast('Відгук надіслано. Заклад його побачить.');
     await route();
   },
+  checkin: async ({ id }) => { const { error } = await sb.from('applications').update({ checked_in_at: new Date().toISOString() }).eq('id', id); if (error) throw error; toast('Відмітили, що ви на місці. Гарної зміни!'); await route(); },
+  checkout: async ({ id }) => { const { error } = await sb.from('applications').update({ checked_out_at: new Date().toISOString() }).eq('id', id); if (error) throw error; toast('Зміну завершено. Дякуємо!'); await route(); },
+  appDone: ({ id }) => setApp(id, 'completed', 'Зміну позначено як відпрацьовану'),
+  appNoShow: ({ id }) => setApp(id, 'no_show', 'Позначено: виконавець не вийшов'),
   withdraw: ({ id }) => setApp(id, 'withdrawn', 'Відгук скасовано'),
   acceptApp: ({ id }) => setApp(id, 'accepted', 'Відгук прийнято. Виконавець отримає сповіщення.'),
   rejectApp: ({ id }) => setApp(id, 'rejected', 'Відгук відхилено'),
@@ -1679,6 +1751,18 @@ const actions = {
 };
 
 const forms = {
+  async support(fd) {
+    const body = (fd.body || '').trim(); if (!body) return;
+    const { error } = await sb.from('support_messages').insert({ user_id: session.user.id, body });
+    if (error) throw error;
+    toast('Надіслано'); await route();
+  },
+  async adminSupport(fd) {
+    const body = (fd.body || '').trim(); if (!body) return;
+    const { error } = await sb.from('support_messages').insert({ user_id: fd.user_id, from_admin: true, body });
+    if (error) throw error;
+    toast('Відповідь надіслано'); await route();
+  },
   async adminNote(fd) {
     const { error } = await sb.rpc('admin_set_note', { p_id: fd.id, p_note: fd.note || '' });
     if (error) throw error;

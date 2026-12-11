@@ -940,3 +940,21 @@ body[data-page="map"] main { max-width: 1320px; gap: 14px; padding-top: 22px; pa
 .l-mapbtn small{font-size:13px;opacity:.7;line-height:1.3}
 .l-mapbtn i{font-style:normal;font-weight:700;color:#F26A1B;font-size:20px;transition:transform .2s}
 .l-mapbtn:hover i{transform:translateX(4px)}
+
+/* підтвердження виходу */
+.attend{font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px;background:rgba(242,106,27,.1);color:var(--ink,#2A1A10);width:fit-content}
+.attend.ok{background:rgba(46,160,90,.14);color:#1d7a45}
+.attend.bad{background:rgba(214,69,69,.12);color:#b53a3a}
+:root[data-theme="dark"] .attend.ok{color:#6fd49a}:root[data-theme="dark"] .attend.bad{color:#f08a8a}
+
+/* чат підтримки */
+.sup-box{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.sup-list{display:flex;flex-direction:column;gap:12px;max-height:55vh;min-height:160px;overflow:auto;padding:16px;border-radius:24px;background:var(--surface,#fff);border:1px solid rgba(42,26,16,.08)}
+.sup-msg{display:flex;flex-direction:column;gap:4px;align-items:flex-start;max-width:88%}
+.sup-msg.me{align-self:flex-end;align-items:flex-end}
+.sup-b{padding:11px 16px;border-radius:20px 20px 20px 6px;background:rgba(242,106,27,.1);line-height:1.4;word-break:break-word}
+.sup-msg.me .sup-b{background:#F26A1B;color:#fff;border-radius:20px 20px 6px 20px}
+.sup-form{display:flex;gap:10px;align-items:flex-end}
+.sup-form textarea{flex:1;min-height:52px;resize:vertical}
+.sup-cta{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px}
+a.sup-th{display:block;text-decoration:none;color:inherit}
