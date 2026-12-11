@@ -965,3 +965,7 @@ a.sup-th{display:block;text-decoration:none;color:inherit}
 .mp { overflow-x: clip; }
 .mp-top > *, .mp-grid > * { min-width: 0; }
 .mp-mapwrap .leaflet-container { max-width: 100%; }
+
+/* iOS Safari: горизонтальне переповнення не повинно зменшувати сторінку до «десктопної» */
+html { overflow-x: clip; max-width: 100%; }
+body { overflow-x: clip; max-width: 100%; }

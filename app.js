@@ -211,7 +211,7 @@ async function route() {
   clearInterval(supportTimer);
   if (!(location.hash || '').startsWith('#/map')) leaveMap();
   const my = ++seq;
-  document.body.dataset.page = '';
+  if (!(location.hash || '').startsWith('#/map')) document.body.dataset.page = '';   // на карту йдемо без проміжного стану, щоб сторінка не «стрибала»
   if (!(location.hash || '').startsWith('#/notify')) prevHash = location.hash || '#/';
   const rawHash = location.hash || '';
   const isAnchor = rawHash.length > 1 && !rawHash.startsWith('#/');   // #how, #venue: якорі лендингу, не маршрути
