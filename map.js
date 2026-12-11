@@ -86,9 +86,14 @@ function loadLeaflet() {
   if (window.L) return Promise.resolve(window.L);
   if (leafletP) return leafletP;
   leafletP = new Promise((res, rej) => {
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = LEAFLET + 'leaflet.min.css'; document.head.appendChild(css);
-    const js = document.createElement('script'); js.src = LEAFLET + 'leaflet.min.js'; js.onload = () => res(window.L); js.onerror = () => { leafletP = null; rej(new Error('Не вдалося завантажити карту. Перевірте з’єднання.')); };
-    document.head.appendChild(js);
+    const fail = () => { leafletP = null; rej(new Error('Не вдалося завантажити карту. Перевірте з’єднання.')); };
+    // Стилі й скрипт чекаємо разом: без CSS Leaflet плитки на мить стають величезними і мобільна сторінка «стрибає» у десктопну.
+    let css = false, js = false;
+    const done = () => { if (css && js) res(window.L); };
+    const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = LEAFLET + 'leaflet.min.css';
+    link.onload = () => { css = true; done(); }; link.onerror = fail; document.head.appendChild(link);
+    const sc = document.createElement('script'); sc.src = LEAFLET + 'leaflet.min.js';
+    sc.onload = () => { js = true; done(); }; sc.onerror = fail; document.head.appendChild(sc);
   });
   return leafletP;
 }

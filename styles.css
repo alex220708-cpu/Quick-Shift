@@ -958,3 +958,10 @@ body[data-page="map"] main { max-width: 1320px; gap: 14px; padding-top: 22px; pa
 .sup-form textarea{flex:1;min-height:52px;resize:vertical}
 .sup-cta{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px}
 a.sup-th{display:block;text-decoration:none;color:inherit}
+
+/* карта: сторінка не має розтягувати екран по ширині */
+.mp, .mp-top { grid-template-columns: minmax(0, 1fr); }
+.mp, .mp-top, .mp-grid { min-width: 0; max-width: 100%; }
+.mp { overflow-x: clip; }
+.mp-top > *, .mp-grid > * { min-width: 0; }
+.mp-mapwrap .leaflet-container { max-width: 100%; }
