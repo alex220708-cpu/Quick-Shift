@@ -1,11 +1,49 @@
 {
   "cleanUrls": true,
   "redirects": [
-    { "source": "/login", "destination": "/#/login", "permanent": false },
-    { "source": "/signup", "destination": "/#/signup", "permanent": false },
-    { "source": "/how-payments-work", "destination": "/#/how", "permanent": false }
+    {
+      "source": "/login",
+      "destination": "/#/login",
+      "permanent": false
+    },
+    {
+      "source": "/signup",
+      "destination": "/#/signup",
+      "permanent": false
+    },
+    {
+      "source": "/how-payments-work",
+      "destination": "/#/how",
+      "permanent": false
+    }
   ],
   "headers": [
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(js|css|html)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    }
   ]
 }
