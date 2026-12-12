@@ -1328,6 +1328,8 @@ function demoShifts() {
 async function viewMap(my, opts = {}) {
   const worker = !!session && profile?.role === 'worker';
   const uid = session?.user?.id || null;
+  const lock = !session && !opts.into; // гість на повній сторінці карти: розмита демо-карта + реєстрація
+  if (lock) opts = { ...opts, demo: true };
   let shifts, applied = new Map();
   if (opts.demo) {
     shifts = demoShifts();
@@ -1347,7 +1349,7 @@ async function viewMap(my, opts = {}) {
   if (!opts.into) document.body.dataset.page = 'map';
   const target = opts.into ? () => document.getElementById(opts.into) : null;
   await renderMap({ sb, uid, mode: opts.demo ? 'guest' : worker ? 'worker' : session ? 'view' : 'guest', demo: !!opts.demo, embed: !!opts.into, shifts, applied, num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: worker ? loadPrefs() : { roles: [], districts: [], only: false }, matchPrefs, toast },
-    opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : showNow, my, (m) => m === seq);
+    opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : lock ? (html) => showNow(`<div class="mp-lock"><div class="mp-lock-in" aria-hidden="true">${html}</div><div class="mp-lock-ov"><div class="mp-lock-card"><h2>Карта змін для своїх</h2><p>Зареєструйтесь безкоштовно, щоб бачити живі зміни у закладах Львова, ціни та час.</p><a class="btn" href="#/signup?role=worker">Реєстрація</a><a class="mp-lock-login" href="#/login">Вже є акаунт? Увійти</a></div></div></div>`) : showNow, my, (m) => m === seq);
 }
 
 async function viewCalendar(my) {
