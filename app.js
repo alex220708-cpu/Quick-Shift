@@ -119,6 +119,7 @@ function toast(msg, bad = false) {
   toastTimer = setTimeout(() => ($toast.className = 'toast'), 4200);
 }
 
+const mobileNoVT = matchMedia('(max-width: 900px), (pointer: coarse)'); // телефони: без view transition, iOS на мить "віддаляє" сторінку
 const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let loadTimer = 0;
 let showTok = 0;   // кожен новий показ скасовує ще не застосовані попередні (інакше запізніла анімація затирає нову сторінку)
@@ -131,7 +132,7 @@ const show = (html) => {
   let applied = false;
   const swap = () => { if (applied || tok !== showTok) return; applied = true; $app.innerHTML = html; };
   const root = document.documentElement;
-  if (!document.startViewTransition || calmMotion.matches || !$app.firstElementChild || document.hidden || root.classList.contains('theme-vt')) { swap(); return Promise.resolve(); }
+  if (!document.startViewTransition || mobileNoVT.matches || calmMotion.matches || !$app.firstElementChild || document.hidden || root.classList.contains('theme-vt')) { swap(); return Promise.resolve(); }
   root.classList.add('route-vt');
   let vt;
   try { vt = document.startViewTransition(swap); } catch { swap(); root.classList.remove('route-vt'); return Promise.resolve(); }
