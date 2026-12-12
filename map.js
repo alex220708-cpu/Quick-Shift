@@ -131,7 +131,7 @@ export async function renderMap(ctx, show, my, isCurrent) {
   show(`<section class="mp${ctx.embed ? ' embed' : ''}" id="mp">
     <div class="mp-top">
       <div class="mp-title">${ctx.embed ? '' : '<h1>Карта змін</h1>'}
-        ${ctx.demo ? '<p class="muted"><span class="mp-demo">Візуалізація*</span><span id="mp-count" hidden>0</span><span id="mp-count-l" hidden></span> Умовні мітки показують, як працюватиме карта.</p>' : `<p class="muted"><span class="live-dot"></span><span id="mp-count">0</span> <span id="mp-count-l">змін</span> у закладах Львова. Кожна мітка це заклад, який шукає людину.</p>`}</div>
+        ${ctx.demo ? '<p class="muted mp-demo-row"><span class="mp-demo">Візуалізація*</span><span id="mp-count" hidden>0</span><span id="mp-count-l" hidden></span><span>Умовні мітки: так працюватиме карта</span></p>' : `<p class="muted"><span class="live-dot"></span><span id="mp-count">0</span> <span id="mp-count-l">змін</span> у закладах Львова. Кожна мітка це заклад, який шукає людину.</p>`}</div>
       <div class="mp-chips" id="mp-chips"></div>
     </div>
     ${seen || ctx.embed ? '' : `<div class="mp-intro" id="mp-intro"><div><b>Як користуватись картою</b><p>Мітка з ціною це зміна в закладі. Натисніть на неї, щоб побачити час, оплату й відгукнутись. Кнопка «Біля мене» покаже найближчі.</p></div><button type="button" class="mp-x" id="mp-intro-x" aria-label="Закрити">×</button></div>`}
