@@ -131,7 +131,7 @@ export async function renderMap(ctx, show, my, isCurrent) {
   show(`<section class="mp${ctx.embed ? ' embed' : ''}" id="mp">
     <div class="mp-top">
       <div class="mp-title">${ctx.embed ? '' : '<h1>Карта змін</h1>'}
-        <p class="muted"><span class="live-dot"></span><span id="mp-count">0</span> <span id="mp-count-l">змін</span> у закладах Львова. Кожна мітка це заклад, який шукає людину.</p></div>
+        ${ctx.demo ? '<p class="muted"><span class="mp-demo">Візуалізація*</span><span id="mp-count" hidden>0</span><span id="mp-count-l" hidden></span> Умовні мітки показують, як працюватиме карта.</p>' : `<p class="muted"><span class="live-dot"></span><span id="mp-count">0</span> <span id="mp-count-l">змін</span> у закладах Львова. Кожна мітка це заклад, який шукає людину.</p>`}</div>
       <div class="mp-chips" id="mp-chips"></div>
     </div>
     ${seen || ctx.embed ? '' : `<div class="mp-intro" id="mp-intro"><div><b>Як користуватись картою</b><p>Мітка з ціною це зміна в закладі. Натисніть на неї, щоб побачити час, оплату й відгукнутись. Кнопка «Біля мене» покаже найближчі.</p></div><button type="button" class="mp-x" id="mp-intro-x" aria-label="Закрити">×</button></div>`}
@@ -186,8 +186,9 @@ export async function renderMap(ctx, show, my, isCurrent) {
       <div class="muted small">${esc([v.name, v.district && v.district + ' р-н', v.address].filter(Boolean).join(' · '))}</div>
       ${d != null ? `<div class="mp-dist">${fmtKm(d)} від вас</div>` : ''}
       ${o.full ? `${s.notes ? `<p class="muted small">${esc(s.notes)}</p>` : ''}<p class="muted small">Що потрібно: ${esc(needDocs(s.role))}.</p>` : ''}
-      <div class="mp-act">${ctx.mode === 'guest' ? `<a class="btn sm" href="#/signup?role=worker">Відгукнутись</a>` : ctx.mode === 'view' ? '' : a ? `<span class="pill ok">Ви відгукнулись</span>` : `<button class="btn sm" data-action="apply" data-id="${s.id}">Відгукнутись</button>`}
-        <a class="btn ghost sm" href="${mapsLink(v)}" target="_blank" rel="noopener">Маршрут</a><span class="pill">місць: ${s.slots}</span></div></article>`;
+      ${ctx.demo ? `<div class="mp-act"><span class="pill">приклад*</span><span class="pill">місць: ${s.slots}</span></div></article>` : ''}
+      ${ctx.demo ? '' : `<div class="mp-act">${ctx.mode === 'guest' ? `<a class="btn sm" href="#/signup?role=worker">Відгукнутись</a>` : ctx.mode === 'view' ? '' : a ? `<span class="pill ok">Ви відгукнулись</span>` : `<button class="btn sm" data-action="apply" data-id="${s.id}">Відгукнутись</button>`}
+        <a class="btn ghost sm" href="${mapsLink(v)}" target="_blank" rel="noopener">Маршрут</a><span class="pill">місць: ${s.slots}</span></div></article>`}`;
   };
 
   const drawList = () => {

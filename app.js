@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { renderMap, attachAddress, leaveMap } from './map.js?v=5';
+import { renderMap, attachAddress, leaveMap } from './map.js?v=6';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -791,9 +791,10 @@ function viewLanding() {
 
   <section id="lmap" class="l-wrap">
     <div class="l-eyebrow rv">Карта змін</div>
-    <h2 class="l-h2 rv">Подивіться, де шукають людей просто зараз</h2>
+    <h2 class="l-h2 rv">Так виглядатиме карта змін у Львові</h2>
     <div id="lmap-box" class="rv"></div>
-    <p style="margin-top:18px"><a class="btn ghost" href="#/map">Відкрити карту на весь екран</a></p>
+    <p class="l-disc">* Це лише візуалізація: заклади, час і ціни на мітках умовні та показують, як виглядатиме карта. Справжні зміни дивіться на сторінці карти.</p>
+    <p style="margin-top:14px"><a class="btn ghost" href="#/map">Відкрити карту змін</a></p>
   </section>
 
   <section class="l-wrap">
@@ -838,7 +839,7 @@ function viewLanding() {
     if (my !== seq) return;
     const lm = document.getElementById('lmap-box');
     if (!lm) return;
-    const go = () => viewMap(my, { into: 'lmap-box' }).catch(() => { const t = document.getElementById('lmap-box'); if (t) t.innerHTML = '<div class="empty">Карту не вдалося завантажити.</div>'; });
+    const go = () => viewMap(my, { into: 'lmap-box', demo: true }).catch(() => { const t = document.getElementById('lmap-box'); if (t) t.innerHTML = '<div class="empty">Карту не вдалося завантажити.</div>'; });
     if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '300px' }); io.observe(lm); } else go();
   });
 }
@@ -1305,11 +1306,32 @@ function icsFor(s) {
 let FEED_CACHE = [];
 
 
+/* умовні зміни для візуалізації карти на лендингу (не з бази) */
+function demoShifts() {
+  const H = 36e5, t0 = Date.now(), at = (h) => new Date(t0 + h * H).toISOString();
+  const rows = [
+    ['Бариста', 'Кав’ярня', 'Галицький', 49.8419, 24.0315, 3, 8, 155],
+    ['Офіціант', 'Ресторан', 'Галицький', 49.8440, 24.0262, 5, 6, 170],
+    ['Кухар', 'Ресторан', 'Шевченківський', 49.8530, 24.0120, 4, 9, 210],
+    ['Бармен', 'Бар', 'Франківський', 49.8350, 24.0230, 22, 6, 190],
+    ['Посудомийник', 'Ресторан', 'Залізничний', 49.8395, 23.9940, 6, 7, 140],
+    ['Адміністратор', 'Кав’ярня', 'Личаківський', 49.8397, 24.0495, 27, 8, 185],
+    ['Офіціант', 'Ресторан', 'Сихівський', 49.7840, 24.0600, 30, 5, 160],
+    ['Бариста', 'Кав’ярня', 'Личаківський', 49.8330, 24.0420, 2, 6, 150],
+  ];
+  return rows.map(([role, type, district, lat, lng, h0, len, rate], i) => ({
+    id: 'demo-' + i, role, starts_at: at(h0), ends_at: at(h0 + len), hourly_rate: rate, slots: 1 + (i % 2), notes: '',
+    venues: { id: 'demo-v' + i, name: type + ' (приклад)', venue_type: type, district, address: '', lat, lng },
+  }));
+}
+
 async function viewMap(my, opts = {}) {
   const worker = !!session && profile?.role === 'worker';
   const uid = session?.user?.id || null;
   let shifts, applied = new Map();
-  if (session) {
+  if (opts.demo) {
+    shifts = demoShifts();
+  } else if (session) {
     const [s, a] = await Promise.all([
       sb.from('shifts').select('*, venues(id, owner_id, name, venue_type, district, address, lat, lng)').eq('status', 'open').gt('starts_at', new Date().toISOString()).order('starts_at'),
       worker ? sb.from('applications').select('shift_id, status').eq('worker_id', uid) : Promise.resolve({ data: [] }),
@@ -1324,7 +1346,7 @@ async function viewMap(my, opts = {}) {
   if (my !== seq) return;
   if (!opts.into) document.body.dataset.page = 'map';
   const target = opts.into ? () => document.getElementById(opts.into) : null;
-  await renderMap({ sb, uid, mode: worker ? 'worker' : session ? 'view' : 'guest', embed: !!opts.into, shifts, applied, num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: worker ? loadPrefs() : { roles: [], districts: [], only: false }, matchPrefs, toast },
+  await renderMap({ sb, uid, mode: opts.demo ? 'guest' : worker ? 'worker' : session ? 'view' : 'guest', demo: !!opts.demo, embed: !!opts.into, shifts, applied, num, tf, hoursOf, dayLabel, mapsLink, needDocs, prefs: worker ? loadPrefs() : { roles: [], districts: [], only: false }, matchPrefs, toast },
     opts.into ? (html) => { const t = target(); if (t) t.innerHTML = html; } : showNow, my, (m) => m === seq);
 }
 

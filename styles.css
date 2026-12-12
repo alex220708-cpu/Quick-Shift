@@ -969,3 +969,7 @@ a.sup-th{display:block;text-decoration:none;color:inherit}
 /* iOS Safari: горизонтальне переповнення не повинно зменшувати сторінку до «десктопної» */
 html { overflow-x: clip; max-width: 100%; }
 body { overflow-x: clip; max-width: 100%; }
+
+/* візуалізація на лендингу */
+.mp-demo{display:inline-block;padding:3px 12px;border-radius:999px;background:rgba(242,106,27,.14);color:var(--brand-text,#c4500f);font-weight:800;font-size:.82rem}
+.l-disc{margin:14px 4px 0;font-size:.88rem;line-height:1.45;color:var(--ink2,#6b5547)}
