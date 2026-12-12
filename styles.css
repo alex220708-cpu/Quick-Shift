@@ -972,15 +972,15 @@ body { overflow-x: clip; max-width: 100%; }
 
 /* візуалізація на лендингу */
 .mp-demo{display:inline-block;padding:3px 12px;border-radius:999px;background:rgba(242,106,27,.14);color:var(--brand-text,#c4500f);font-weight:800;font-size:.82rem}
-.l-disc{margin:14px 4px 0;font-size:.88rem;line-height:1.45;color:var(--ink2,#6b5547)}
+.l-disc{margin:14px 4px 0;font-size:.88rem;line-height:1.45;color:var(--ink2)}
 
 /* гість: розмита карта + реєстрація */
 .mp-lock{position:relative;min-height:70vh}
 .mp-lock-in{filter:blur(9px) saturate(.9);pointer-events:none;user-select:none;max-height:calc(100vh - 140px);overflow:hidden}
 .mp-lock-ov{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:84px 16px 0;z-index:5}
-.mp-lock-card{max-width:380px;width:100%;text-align:center;background:var(--card,#fff);color:var(--ink,#2a1a10);border:1px solid var(--line,rgba(0,0,0,.1));border-radius:22px;padding:24px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.mp-lock-card{max-width:380px;width:100%;text-align:center;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:24px 22px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .mp-lock-card h2{margin:0 0 8px;font-size:1.3rem}
-.mp-lock-card p{margin:0 0 16px;color:var(--ink2,#6b5547);line-height:1.45}
+.mp-lock-card p{margin:0 0 16px;color:var(--ink2);line-height:1.45}
 .mp-lock-card .btn{display:block;width:100%}
 .mp-lock-login{display:inline-block;margin-top:12px;font-weight:700;font-size:.92rem;color:inherit;text-decoration:underline}
 
